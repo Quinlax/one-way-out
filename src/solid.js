@@ -1,0 +1,498 @@
+/* ================= paper blocks: arrows inked round the surface of a box ================= */
+/* Six directions in space; d ^ 1 is the opposite of d. A cell is one unit square of the surface. Stepping off the
+   edge of a face carries on down the neighbouring face, so an arrow's body can wrap round the block. Its way out
+   does not: an arrow leaves by sliding straight on across its own face and off that face's edge. */
+const AX3 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+
+/* A solid is a set of unit cubes. Its surface is every cube side with nothing in front of it; sides in one plane with
+   the same facing form a sheet, which is what gets drawn as one flat piece. A step off a cell goes one of three ways:
+   on across the flat (kind 0), round an outside edge onto the next side (1), or up an inside corner onto a wall (2). */
+function makeSolid(X, Y, Z, has) {
+  const dims = [X, Y, Z], solid = new Uint8Array(X * Y * Z);
+  const at3 = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < X && y < Y && z < Z && solid[x + X * (y + Y * z)] === 1;
+  let cubes = 0; const ctr = [0, 0, 0];
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
+    if (!has || has(x, y, z, X, Y, Z)) { solid[x + X * (y + Y * z)] = 1; cubes++; ctr[0] += x + 0.5; ctr[1] += y + 0.5; ctr[2] += z + 0.5; }
+  }
+  for (let k = 0; k < 3; k++) ctr[k] /= cubes || 1;
+  const cells = [], sheets = [], sheetAt = new Map(), cellAt = new Int32Array(X * Y * Z * 6).fill(-1);
+  for (let z = 0; z < Z; z++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
+    if (!at3(x, y, z)) continue;
+    for (let n = 0; n < 6; n++) {
+      const a = AX3[n];
+      if (at3(x + a[0], y + a[1], z + a[2])) continue;
+      const ax = n >> 1, ua = ax === 0 ? 1 : 0, va = ax === 2 ? 1 : 2, c = [x, y, z];
+      const p = [2 * x + 1 + a[0], 2 * y + 1 + a[1], 2 * z + 1 + a[2]], sk = n * 1000 + p[ax];
+      let f = sheetAt.get(sk);
+      if (f === undefined) {
+        const O = [0, 0, 0]; O[ax] = p[ax] / 2;
+        f = sheets.length; sheetAt.set(sk, f);
+        sheets.push({ n, ua, va, w: dims[ua], h: dims[va], O, cells: new Int32Array(dims[ua] * dims[va]).fill(-1) });
+      }
+      sheets[f].cells[c[va] * dims[ua] + c[ua]] = cells.length;
+      cellAt[(x + X * (y + Y * z)) * 6 + n] = cells.length;
+      cells.push({ p, n, f, u: c[ua], v: c[va], c });
+    }
+  }
+  for (const sh of sheets) {                              // the part of each sheet's rectangle that is actually there
+    let u0 = 1e9, v0 = 1e9, u1 = -1, v1 = -1;
+    for (let v = 0; v < sh.h; v++) for (let u = 0; u < sh.w; u++) if (sh.cells[v * sh.w + u] >= 0) { if (u < u0) u0 = u; if (v < v0) v0 = v; if (u > u1) u1 = u; if (v > v1) v1 = v; }
+    sh.b = [u0, v0, u1 + 1, v1 + 1];
+  }
+  const N = cells.length, nb = new Int32Array(N * 6).fill(-1), nd = new Int8Array(N * 6).fill(-1), kind = new Int8Array(N * 6).fill(-1);
+  const cube = (x, y, z, n) => cellAt[(x + X * (y + Y * z)) * 6 + n];
+  for (let i = 0; i < N; i++) {
+    const { c, n } = cells[i], m = AX3[n];
+    for (let d = 0; d < 6; d++) {
+      if (d >> 1 === n >> 1) continue;
+      const a = AX3[d], x1 = c[0] + a[0], y1 = c[1] + a[1], z1 = c[2] + a[2], k = i * 6 + d;
+      if (at3(x1 + m[0], y1 + m[1], z1 + m[2])) { nb[k] = cube(x1 + m[0], y1 + m[1], z1 + m[2], d ^ 1); nd[k] = n; kind[k] = 2; }
+      else if (at3(x1, y1, z1)) { nb[k] = cube(x1, y1, z1, n); nd[k] = d; kind[k] = 0; }
+      else { nb[k] = cube(c[0], c[1], c[2], d); nd[k] = n ^ 1; kind[k] = 1; }
+    }
+  }
+  return { X, Y, Z, dims, cells, sheets, N, nb, nd, kind, ctr, cubes, tape: new Uint8Array(N * 6) };
+}
+const SHAPES3 = {
+  box: () => true,
+  ell: (x, y, z, X, Y, Z) => !(x >= Math.ceil(X / 2) && z >= Math.ceil(Z / 2)),
+  steps: (x, y, z, X, Y, Z) => z < Z - Math.floor((x * 3) / X) * (Z / 3),
+  ring: (x, y, z, X, Y, Z) => { const a = X >= 6 ? 2 : 1; return !(x >= a && x < X - a && z >= a && z < Z - a); },
+  arch: (x, y, z, X, Y, Z) => { const a = Math.max(1, Math.floor(X / 3)); return z >= Z - Math.ceil(Z / 3) || x < a || x >= X - a; },
+  tee: (x, y, z, X, Y, Z) => { const a = Math.max(1, Math.floor(X / 3)); return z >= Z - Math.ceil(Z / 3) || (x >= a && x < X - a); },
+  // monuments: big sculptures built from cubes
+  pyramid: (x, y, z, X, Y) => Math.min(x, y, X - 1 - x, Y - 1 - y) >= z,
+  keep: (x, y, z, X, Y, Z) => {
+    const ex = Math.min(x, X - 1 - x), ey = Math.min(y, Y - 1 - y), tower = ex < 3 && ey < 3, wall = ex < 2 || ey < 2;
+    if (!tower && ey < 2 && Math.abs(x - (X - 1) / 2) <= 1 && z >= 2 && z <= 4 && y < Y / 2) return false;      // the gate
+    if (tower) return z < Z - 1 || (z === Z - 1 && (ex + ey) % 2 === 0 && (ex === 0 || ey === 0 || ex === 2 || ey === 2));
+    if (wall) return z < Z - 4 || (z === Z - 4 && (x + y) % 2 === 0 && (ex === 0 || ey === 0));
+    return z < 2;
+  },
+  bridge: (x, y, z, X, Y, Z) => {
+    const deck = Z - 3, m = x % 6;
+    if (z === Z - 1) return (y === 0 || y === Y - 1) && x % 2 === 0;        // posts along the parapet
+    if (z === Z - 2) return y === 0 || y === Y - 1;                          // the parapet
+    if (z === deck) return true;
+    if (m <= 1) return z < deck;                                             // piers
+    return z === deck - 1 && (m === 2 || m === 5);                           // the haunches of each arch
+  },
+  whale: (x, y, z, X, Y, Z) => {
+    const cy = (Y - 1) / 2, cz = (Z - 1) / 2 - 0.5, bx = X * 0.4, u = (x - bx) / (X * 0.42), v = (y - cy) / (Y * 0.5), w = (z - cz) / (Z * 0.46);
+    if (u * u + v * v + w * w <= 1) return true;                             // the body
+    if (x > bx && x < X - 2) return Math.abs(y - cy) <= 1.2 && Math.abs(z - cz) <= 1 + (X - 2 - x) * 0.12;      // the tail stock
+    if (x >= X - 2) return Math.abs(y - cy) <= Y * 0.45 && Math.abs(z - cz) <= 0.6;                             // the fluke
+    return false;
+  },
+  lighthouse: (x, y, z, X, Y, Z) => {
+    const r = Math.hypot(x - (X - 1) / 2, y - (Y - 1) / 2), top = Z - 5;
+    if (z < 2) return r <= X / 2 + 0.2;                                      // the rock it stands on
+    const R = X / 2 - 1.4;
+    if (z < top) return r <= R - (z - 2) * ((R * 0.36) / top) + 0.2;         // the tower, tapering
+    if (z === top) return r <= R + 0.9;                                      // the gallery
+    if (z < Z - 1) return r <= R * 0.55;                                     // the lantern
+    return r <= R * 0.25;
+  },
+  tree: (x, y, z, X, Y, Z) => {
+    const cx = (X - 1) / 2, cy = (Y - 1) / 2, r = Math.hypot(x - cx, y - cy), h = Math.floor(Z * 0.34);
+    if (z < h) return r <= X * 0.14 || (z === 0 && r <= X * 0.21);           // the trunk and its foot
+    const w = (z - (h + (Z - h) * 0.46)) / ((Z - h) * 0.56);
+    return (r / (X * 0.5)) * (r / (X * 0.5)) + w * w <= 1;                   // the crown
+  },
+  cross: (x, y, z, X, Y, Z) => { const a = Math.max(1, Math.floor(X / 3)), b = Math.max(1, Math.floor(Z / 3)); return (x >= a && x < X - a) || (z >= b && z < Z - b); },
+};
+
+/* the cells ahead of a head, as far as the outside edge of its own side; null if that way runs into a wall */
+function lane3(B, cell, d) {
+  const out = [];
+  for (let c = cell, guard = B.N * 2; ;) {
+    const i = c * 6 + d, k = B.kind[i];
+    if (k === 2 || !guard--) return null;                 // a wall, or taped edges that lead round for ever
+    if (k === 1 && !B.tape[i]) { out.dir = d; return out; }
+    c = B.nb[i]; d = B.nd[i]; out.push(c);                // on across the flat, or round a taped fold onto the next side
+  }
+}
+/* Tape some of the solid's outside edges: an arrow that reaches a taped edge carries on round it instead of leaving. */
+function tapeSolid(B, want, rnd) {
+  const groups = new Map();
+  for (let c = 0; c < B.N; c++) for (let d = 0; d < 6; d++) {
+    const k = c * 6 + d;
+    if (B.kind[k] !== 1) continue;
+    const f1 = B.cells[c].f, f2 = B.cells[B.nb[k]].f, key = Math.min(f1, f2) * 1000 + Math.max(f1, f2);
+    (groups.get(key) || groups.set(key, []).get(key)).push(k);
+  }
+  const keys = [...groups.keys()].sort((a, b) => a - b);
+  for (let i = keys.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]]; }
+  const stuck = () => { let n = 0; for (let c = 0; c < B.N; c++) for (let d = 0; d < 6; d++) if (B.nb[c * 6 + d] >= 0 && !lane3(B, c, d)) n++; return n; };
+  let base = stuck(), placed = 0;
+  for (const key of keys) {
+    if (placed >= want) break;
+    const ks = groups.get(key);
+    for (const k of ks) B.tape[k] = 1;
+    const now = stuck();
+    if (now > base + B.N * 0.3) for (const k of ks) B.tape[k] = 0;      // it would close too many ways out into loops
+    else { base = now; placed++; }
+  }
+  return placed;
+}
+/* what stops an arrow leaving: { hit: -1 | arrow index, clear: free cells before it, lane } */
+function laneOf3(B, occ, A) {
+  const lane = lane3(B, A.cells[A.cells.length - 1], A.dir);
+  for (let j = 0; j < lane.length; j++) if (occ[lane[j]] >= 0) return { hit: occ[lane[j]], clear: j, lane };
+  return { hit: -1, clear: lane.length, lane };
+}
+
+/* Arrows go on in the reverse of the order they will leave: each new one needs a clear way out past everything
+   already there, so taking them off again in the opposite order always works. */
+function buildSolid(B, spec, rnd, ban) {
+  const N = B.N, occ = new Int16Array(N).fill(-1), inLane = new Uint8Array(N), arrows = [];
+  if (ban) for (const c of ban) occ[c] = -2;             // kept clear for a seal: nothing may lie there, though ways out may cross it
+  const lo = spec.minLen || 2, lowFloor = Math.min(lo, 3);
+  let floor = lo;                                        // nothing shorter than this goes down (it drops for the last pockets)
+  const grow = (h, d) => {
+    const ln = lane3(B, h, d);
+    if (!ln) return null;                                      // pointing at a wall: it could never leave
+    for (const c of ln) if (occ[c] >= 0) return null;
+    const mine = new Set(ln); mine.add(h);
+    let c = B.nb[h * 6 + (d ^ 1)], bd = B.nd[h * 6 + (d ^ 1)];            // the neck sits straight behind the head
+    if (occ[c] !== -1 || mine.has(c)) return null;
+    const cells = [h, c]; mine.add(c);
+    let blocks = inLane[h] + inLane[c], wraps = bd !== (d ^ 1) ? 1 : 0;
+    const want = Math.max(floor, lo + Math.floor(Math.pow(rnd(), 0.9) * (spec.maxLen - lo + 1)));
+    while (cells.length < want) {
+      let sum = 0; const opt = [];
+      for (let e = 0; e < 6; e++) {
+        const i = c * 6 + e, q = B.nb[i];
+        if (q < 0 || occ[q] !== -1 || mine.has(q)) continue;
+        const w = (e === bd ? spec.straight : 1) * (inLane[q] ? spec.cross : 1) * (B.nd[i] !== e ? spec.wrap : 1);
+        opt.push([q, B.nd[i], w, B.nd[i] !== e]); sum += w;
+      }
+      if (!opt.length) break;
+      let r = rnd() * sum, o = opt[opt.length - 1];
+      for (const x of opt) { r -= x[2]; if (r <= 0) { o = x; break; } }
+      c = o[0]; bd = o[1]; cells.push(c); mine.add(c);
+      blocks += inLane[c]; if (o[3]) wraps++;
+    }
+    cells.reverse();
+    return { cells, dir: d, lane: ln, blocks, wraps };
+  };
+  const place = a => {
+    for (const c of a.cells) occ[c] = arrows.length;
+    for (const c of a.lane) inLane[c]++;
+    arrows.push({ cells: a.cells, dir: a.dir });
+  };
+  const dirsOf = c => { const n = B.cells[c].n >> 1, out = []; for (let d = 0; d < 6; d++) if (d >> 1 !== n) out.push(d); return out; };
+  let dry = 0;
+  for (;;) {
+    // of a few dozen tries the best goes down: one that lies across others' ways out, wraps round an edge, and runs long
+    let best = null, bs = -1e9;
+    for (let t = 0; t < (N > 500 ? 70 : 40); t++) {
+      const h = Math.floor(rnd() * N);
+      if (occ[h] !== -1) continue;
+      const ds = dirsOf(h), a = grow(h, ds[Math.floor(rnd() * 4)]);
+      if (!a || !a.lane.length || a.cells.length < floor) continue;       // (an arrow already at the edge is free whatever happens)
+      const s = a.blocks * 2.6 + a.wraps * 1.6 + a.cells.length * 1.15 + Math.min(a.lane.length, 6) * 0.7 + rnd() * 1.6;      // a long way out can be lain across later; a short one cannot
+      if (s > bs) { bs = s; best = a; }
+    }
+    if (best) { place(best); dry = 0; continue; }
+    if (++dry < 20) continue;
+    if (floor > lowFloor) { floor--; dry = 0; continue; }
+    break;
+  }
+  // then whatever still fits in the pockets that are left, but never a stub of two (unless the block is too small for anything else)
+  for (let again = true; again;) {
+    again = false;
+    for (let h = 0; h < N; h++) {
+      if (occ[h] !== -1) continue;
+      let best = null;
+      for (const d of dirsOf(h)) for (let t = 0; t < 4; t++) {
+        const a = grow(h, d), v = a ? a.blocks * 3 + a.cells.length * 2 + (a.lane.length ? 4 : 0) : 0;
+        if (a && a.cells.length >= lowFloor && (!best || v > best.v)) { best = a; best.v = v; }
+      }
+      if (best) { place(best); again = true; }
+    }
+  }
+  return { arrows, occ };
+}
+
+/* take the free arrows off in rounds; returns how many rounds it took, or -1 if some never come free */
+function peel3(B, arrows) {
+  const occ = new Int16Array(B.N).fill(-1), gone = new Uint8Array(arrows.length);
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  let left = arrows.length, rounds = 0, first = 0;
+  const order = [];
+  while (left) {
+    const free = [];
+    for (let i = 0; i < arrows.length; i++) if (!gone[i] && laneOf3(B, occ, arrows[i]).hit < 0) free.push(i);
+    if (!free.length) return { rounds: -1, first, order };
+    if (!rounds) first = free.length;
+    for (const i of free) { gone[i] = 1; order.push(i); for (const c of arrows[i].cells) occ[c] = -1; }
+    left -= free.length; rounds++;
+  }
+  return { rounds, first, order };
+}
+
+/* Pin down arrows that start out free: let a neighbour's tail grow into their way out, or drop a short arrow there.
+   Every change is kept only if the whole block can still be cleared. */
+function tighten3(B, arrows, spec, rnd, ban) {
+  const occ = new Int16Array(B.N).fill(-1);
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  if (ban) for (const c of ban) occ[c] = -2;
+  const solvable = () => peel3(B, arrows).rounds > 0, minPlug = Math.min(3, spec.minLen || 2);
+  const selfOk = X => { const ln = lane3(B, X.cells[X.cells.length - 1], X.dir); return !!ln && !ln.some(c => X.cells.includes(c)); };      // its own way out must not cross its own body
+  const stepDir = (a, b) => { for (let d = 0; d < 6; d++) if (B.nb[a * 6 + d] === b) return B.nd[a * 6 + d]; return -1; };
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    for (let ai = 0; ai < arrows.length; ai++) {
+      const A = arrows[ai], ln = laneOf3(B, occ, A);
+      if (ln.hit >= 0) continue;
+      let done = false;
+      const cellsHere = ln.lane.slice().sort(() => rnd() - 0.5);      // (none, for an arrow whose head is already at an edge: that one can only be turned round)
+      for (const e of cellsHere) {
+        if (done) break;
+        if (occ[e] !== -1) continue;
+        for (let dd = 0; dd < 6 && !done; dd++) {                       // a neighbour's tail steps in
+          const q = B.nb[e * 6 + dd]; if (q < 0) continue;
+          const xi = occ[q]; if (xi < 0 || xi === ai) continue;
+          const X = arrows[xi];
+          if (X.cells[0] !== q || X.cells.length > spec.maxLen + 2) continue;
+          X.cells.unshift(e); occ[e] = xi;
+          if (selfOk(X) && solvable()) done = true; else { X.cells.shift(); occ[e] = -1; }
+        }
+        for (let dd = 0; dd < 6 && !done; dd++) {                       // or a new two-cell arrow lies across it
+          const f = B.nb[e * 6 + dd]; if (f < 0 || occ[f] !== -1) continue;
+          for (const cells of [[f, e], [e, f]]) {
+            const dir = stepDir(cells[0], cells[1]), N2 = { cells, dir };
+            const l2 = lane3(B, cells[1], dir);
+            if (!l2 || l2.includes(cells[0])) continue;
+            arrows.push(N2); occ[e] = occ[f] = arrows.length - 1;
+            if (solvable()) {
+              for (let more = 0; more < 3; more++) {               // a plug is a real arrow, not a stub: it grows backwards while the block still clears
+                let grew = false;
+                for (let d2 = 0; d2 < 6 && !grew; d2++) {
+                  const g = B.nb[N2.cells[0] * 6 + d2];
+                  if (g < 0 || occ[g] !== -1) continue;
+                  N2.cells.unshift(g); occ[g] = arrows.length - 1;
+                  if (selfOk(N2) && solvable()) grew = true; else { N2.cells.shift(); occ[g] = -1; }
+                }
+                if (!grew) break;
+              }
+              if (N2.cells.length >= minPlug) { done = true; break; }
+            }
+            for (const c of N2.cells) occ[c] = -1;
+            arrows.pop();
+          }
+        }
+      }
+      if (!done && A.cells.length >= 2) {                                 // or the arrow is turned end for end, if that way it is held in
+        const d0 = stepDir(A.cells[1], A.cells[0]), wasC = A.cells, wasD = A.dir;
+        if (d0 >= 0) {
+          A.cells = wasC.slice().reverse(); A.dir = d0;
+          const l2 = selfOk(A) ? laneOf3(B, occ, A) : null;              // (selfOk is false when it would point at a wall)
+          if (l2 && l2.lane.length && l2.hit >= 0 && solvable()) done = true; else { A.cells = wasC; A.dir = wasD; }
+        }
+      }
+      if (done) changed = true;
+    }
+    if (!changed) break;
+  }
+  // then close the gaps: any empty cell beside an arrow's tail is taken up by that tail, if the block still clears
+  const order = [];
+  for (let e = 0; e < B.N; e++) if (occ[e] === -1) order.push(e);
+  order.sort(() => rnd() - 0.5);
+  for (let pass = 0; pass < 2; pass++) for (const e of order) {
+    if (occ[e] !== -1) continue;
+    for (let dd = 0; dd < 6; dd++) {
+      const q = B.nb[e * 6 + dd]; if (q < 0) continue;
+      const xi = occ[q]; if (xi < 0) continue;
+      const X = arrows[xi];
+      if (X.cells[0] !== q || X.cells.length > spec.maxLen + 3) continue;
+      X.cells.unshift(e); occ[e] = xi;
+      if (selfOk(X) && solvable()) break;
+      X.cells.shift(); occ[e] = -1;
+    }
+  }
+  // and join the short ones on to a neighbour where they meet end to tail: fewer, longer lines
+  const near = (a, b) => { for (let d = 0; d < 6; d++) if (B.nb[a * 6 + d] === b) return true; return false; };
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (const S of arrows.filter(A => A.cells.length <= 3).sort((a, b) => a.cells.length - b.cells.length)) {
+      const si = arrows.indexOf(S);
+      if (si < 0) continue;
+      for (const X of arrows) {
+        if (X === S || X.cells.length + S.cells.length > spec.maxLen + 4) continue;
+        const k = S.cells.length, pre = near(S.cells[k - 1], X.cells[0]) ? S.cells.slice() : near(S.cells[0], X.cells[0]) ? S.cells.slice().reverse() : null;
+        if (!pre) continue;
+        const was = X.cells;
+        X.cells = pre.concat(was); arrows.splice(si, 1);
+        if (selfOk(X) && solvable()) { changed = true; break; }
+        arrows.splice(si, 0, S); X.cells = was;
+      }
+    }
+    if (!changed) break;
+  }
+  return arrows;
+}
+
+/* The blocks come in volumes of ten: nine blocks that share a material and a rule, then a monument. A block entry is
+   [shape, X, Y, Z, flags]: d dense (fine grid, short arrows), t taped edges, s shells inside (each [X, Y, Z]),
+   g seals, w share of two-headed arrows, c countdowns. */
+const VOLUMES3 = [
+  { name: 'First Folds', sub: 'Plain blocks, to get the turn of them', theme: 'black', mono: ['pyramid', 21, 21, 11, 'The Pyramid'],
+    blocks: [['box', 3, 3, 3], ['box', 2, 2, 5], ['box', 4, 4, 2], ['box', 4, 4, 4], ['box', 3, 3, 6], ['box', 5, 5, 3], ['box', 2, 2, 8], ['box', 5, 5, 5], ['box', 5, 5, 5, { d: 1 }]] },
+  { name: 'Walls', sub: 'Shapes with inside corners', theme: 'blue', mono: ['keep', 15, 15, 11, 'The Keep'],
+    blocks: [['ell', 4, 3, 4], ['steps', 6, 3, 3], ['ring', 4, 3, 4], ['tee', 5, 3, 4], ['arch', 5, 3, 4], ['ring', 5, 3, 5, { d: 1 }], ['cross', 5, 3, 5], ['ell', 6, 4, 6], ['steps', 6, 4, 6, { d: 1 }]] },
+  { name: 'Tape', sub: 'Taped edges carry an arrow round the corner', theme: 'kraft', mono: ['bridge', 25, 7, 10, 'The Bridge'],
+    blocks: [['box', 4, 4, 4, { t: 1 }], ['box', 3, 3, 6, { t: 2 }], ['tee', 5, 3, 4, { t: 1 }], ['box', 6, 6, 2, { t: 2 }], ['box', 5, 5, 5, { d: 1, t: 2 }], ['ring', 5, 4, 5, { t: 2 }], ['arch', 7, 4, 5, { t: 2 }], ['box', 5, 5, 7, { t: 3 }], ['cross', 7, 3, 7, { d: 1, t: 3 }]] },
+  { name: 'Shells', sub: 'Blocks inside blocks', theme: 'forest', mono: ['lighthouse', 13, 13, 22, 'The Lighthouse'],
+    blocks: [['box', 4, 4, 4, { s: [[2, 2, 2]] }], ['box', 5, 5, 5, { s: [[3, 3, 3]] }], ['ell', 6, 4, 6, { t: 1 }], ['box', 4, 4, 6, { s: [[2, 2, 4]], t: 1 }], ['box', 6, 6, 6, { s: [[4, 4, 4], [2, 2, 2]] }], ['ring', 6, 3, 6, { d: 1, t: 2 }],
+             ['box', 5, 5, 5, { d: 1, s: [[3, 3, 3]] }], ['box', 6, 6, 4, { s: [[4, 4, 2]], t: 2 }], ['box', 6, 6, 6, { d: 1, s: [[4, 4, 4], [2, 2, 2]], t: 2 }]] },
+  { name: 'Seals', sub: 'Red seals, and arrows with two heads', theme: 'blueprint', mono: ['whale', 27, 13, 11, 'The Whale'],
+    blocks: [['box', 4, 4, 4, { g: 2 }], ['box', 3, 3, 6, { g: 2, w: 0.15 }], ['ell', 4, 3, 4, { g: 2, w: 0.2 }], ['box', 5, 5, 5, { g: 3, t: 1 }], ['ring', 5, 4, 5, { g: 3, w: 0.2 }], ['box', 5, 5, 5, { d: 1, g: 4, w: 0.15 }],
+             ['tee', 7, 3, 5, { g: 3, t: 2, w: 0.2 }], ['box', 6, 6, 6, { g: 4, s: [[4, 4, 4]], w: 0.15 }], ['cross', 7, 3, 7, { d: 1, g: 5, t: 2, w: 0.2 }]] },
+  { name: 'Deadlines', sub: 'Arrows that carry pips must leave in that many moves, and every rule at once', theme: 'chalk', mono: ['tree', 15, 15, 20, 'The Tree'],
+    blocks: [['box', 4, 4, 4, { c: 3 }], ['box', 3, 3, 6, { c: 3, t: 1 }], ['steps', 6, 3, 3, { c: 4, w: 0.15 }], ['box', 5, 5, 5, { c: 4, g: 2 }], ['arch', 5, 3, 4, { c: 4, t: 1, w: 0.2 }], ['box', 5, 5, 5, { d: 1, c: 5, g: 3 }],
+             ['ring', 6, 4, 6, { c: 5, g: 3, t: 2 }], ['box', 6, 6, 6, { c: 5, s: [[4, 4, 4]], g: 3, w: 0.15 }], ['ell', 6, 6, 6, { d: 1, c: 6, g: 4, t: 3, w: 0.2 }]] },
+];
+const SOLID_THEMES = ['black', 'blue', 'kraft', 'forest', 'blueprint', 'chalk', 'teal', 'oxblood', 'sepia', 'violet', 'night'];
+function solidSpec(n) {
+  const i = Math.max(0, n - 1), v = Math.floor(i / 10), k = i % 10, lap = Math.floor(v / VOLUMES3.length), vol = VOLUMES3[v % VOLUMES3.length];
+  const seed = (0x51ed270b ^ Math.imul(n, 0x9e3779b1)) >>> 0, theme = lap ? SOLID_THEMES[(v + lap * 5) % SOLID_THEMES.length] : vol.theme;
+  if (k === 9) {
+    const m = vol.mono;
+    return { n, vol: v, mono: true, name: m[4], shape: m[0], X: m[1], Y: m[2], Z: m[3], dense: true, tapes: 0, shells: null, gates: 0, twoway: 0, clocks: 0,
+             minLen: 4, maxLen: 10, straight: 1.9, cross: 3.6, wrap: 1.6, theme, seed };
+  }
+  const e = vol.blocks[k], f = e[4] || {}, dense = !!f.d, hard = v * 9 + k;
+  return { n, vol: v, mono: false, name: '', shape: e[0], X: e[1], Y: e[2], Z: e[3], dense, tapes: f.t || 0, shells: f.s || null, gates: f.g || 0, twoway: f.w || 0, clocks: f.c || 0,
+           minLen: hard < 2 || dense ? 3 : 4, maxLen: dense ? 6 : clampN(6 + Math.floor(hard / 5), 6, 12),              // a dense block has more, shorter arrows; never stubs
+           straight: dense ? 1.7 : 2.1, cross: dense ? 4 : 3.2, wrap: 1.6, theme, seed };
+}
+/* The extra rules, laid over a block that already clears in a known order (so it still does):
+   - seals: a kept-clear cell that stops every way out across it until its key arrow has left. The key is always an arrow
+     that leaves before the first arrow needing that cell, so the known order never meets a closed seal.
+   - two heads: an arrow whose tail end also has a way off may leave by either end. One more way out never hurts.
+   - countdowns: an arrow that must be gone within so many moves. The number is what its own blockers need, plus a
+     little, and the hint order is rebuilt to clear those arrows first, earliest deadline first. */
+function dress3(B, spec, G, ban, rnd) {
+  const arrows = G.arrows, n = arrows.length, pos = new Int32Array(n), occ = new Int16Array(B.N).fill(-1);
+  G.order.forEach((i, k) => { pos[i] = k; });
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  const lanes = arrows.map(A => lane3(B, A.cells[A.cells.length - 1], A.dir));
+  const gates = [];
+  if (spec.gates) {
+    // A seal needs an empty cell that ways out cross. Any arrow of three cells or more can give up its tail cell for
+    // one (taking a cell away never makes a block harder to clear), so there are always places to choose from.
+    const cand = [];
+    for (let g = 0; g < B.N; g++) {
+      const own = occ[g];
+      if (own >= 0 && (arrows[own].cells[0] !== g || arrows[own].cells.length < 4)) continue;
+      let first = n, users = 0;
+      for (let i = 0; i < n; i++) if (i !== own && lanes[i].includes(g)) { users++; if (pos[i] < first) first = pos[i]; }
+      if (users && first >= 1) cand.push({ g, own, first, users, r: rnd() });
+    }
+    cand.sort((a, b) => b.users * Math.min(b.first, 8) + b.r - (a.users * Math.min(a.first, 8) + a.r));
+    const used = new Set(), cut = new Set();
+    for (let loose = 0; loose < 2; loose++) for (const c of cand) {       // (a second, less choosy go if the first came up short)
+      if (gates.length >= Math.min(spec.gates, 4)) break;                 // there are four marks to tell them apart by
+      if (c.own >= 0 && cut.has(c.own)) continue;                         // one tail cell from any one arrow
+      let near = false;
+      for (const q of gates) { if (q.cell === c.g) near = true; for (let d = 0; d < 6; d++) if (B.nb[c.g * 6 + d] === q.cell) near = true; }
+      if (near || occ[c.g] !== c.own) continue;
+      const lo = loose ? 0 : Math.floor(c.first * 0.4), keys = [];
+      for (let i = 0; i < n; i++) if (pos[i] < c.first && pos[i] >= lo && !used.has(i) && !arrows[i].cells.includes(c.g)) keys.push(i);
+      if (!keys.length) continue;
+      const key = keys[Math.floor(rnd() * keys.length)];
+      used.add(key);
+      if (c.own >= 0) { arrows[c.own].cells.shift(); occ[c.g] = -1; cut.add(c.own); }
+      gates.push({ cell: c.g, key, sym: gates.length % 4 });
+    }
+  }
+  const gateAt = new Map(gates.map(g => [g.cell, g]));
+  const isKey = new Set(gates.map(g => g.key));
+  if (spec.twoway) for (let i = 0; i < n; i++) {
+    const A = arrows[i];
+    if (isKey.has(i) || rnd() >= spec.twoway) continue;              // (a key arrow carries its mark where the second head would be)
+    let d0 = -1;
+    for (let e = 0; e < 6; e++) if (B.nb[A.cells[1] * 6 + e] === A.cells[0]) d0 = B.nd[A.cells[1] * 6 + e];
+    const back = d0 < 0 ? null : lane3(B, A.cells[0], d0);
+    if (!back || back.some(c => A.cells.includes(c))) continue;       // its other end points at a wall, or back across itself
+    A.two = true; A.dir0 = d0;
+  }
+  let order = G.order;
+  if (spec.clocks) {
+    // what has to leave before each arrow can: whatever lies in its way, the keys of seals in its way, and theirs in turn
+    const memo = new Array(n).fill(null);
+    const closure = i => {
+      if (memo[i]) return memo[i];
+      const set = new Set();
+      for (const c of lanes[i]) {
+        const j = occ[c] >= 0 ? occ[c] : gateAt.has(c) ? gateAt.get(c).key : -1;
+        if (j < 0 || j === i || set.has(j)) continue;
+        set.add(j);
+        for (const k of closure(j)) set.add(k);
+      }
+      return (memo[i] = set);
+    };
+    const cand = [];
+    for (let i = 0; i < n; i++) { const k = closure(i).size; if (k >= 2 && k <= 7 && !isKey.has(i) && !arrows[i].two) cand.push(i); }
+    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+    const picked = cand.slice(0, spec.clocks).map(i => ({ i, t: closure(i).size + 1 + 1 + Math.floor(rnd() * 2) })).sort((a, b) => a.t - b.t);
+    const gone = new Set(), seq = [];
+    for (const p of picked) {
+      if (gone.has(p.i)) { p.t = 0; continue; }                         // already swept up on the way to an earlier one: no number
+      const need = [...closure(p.i)].filter(j => !gone.has(j)).sort((a, b) => pos[a] - pos[b]);
+      for (const j of need) { gone.add(j); seq.push(j); }
+      gone.add(p.i); seq.push(p.i);
+      if (seq.length + 1 > p.t) p.t = seq.length + 1;                   // deadlines pile up: give it the moves it really takes, and one over
+      if (p.t > 9) p.t = 0;                                             // more than nine pips cannot be read
+    }
+    for (const p of picked) if (p.t > 0) arrows[p.i].timer = p.t;
+    order = seq.concat(G.order.filter(i => !gone.has(i)));
+  }
+  return { gates, order };
+}
+/* Play a dressed block through by its own rules in the given order: true if it clears with every seal lifted in
+   time and every countdown met. (Used by the generator as a last check, and by the tests.) */
+function proves3(B, arrows, gates, order) {
+  const occ = new Int16Array(B.N).fill(-1), shut = new Map(gates.map(g => [g.cell, g.key])), timer = arrows.map(A => A.timer || 0);
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  for (const i of order) {
+    const ln = laneOf3(B, occ, arrows[i]);
+    if (ln.hit >= 0 || ln.lane.some(c => shut.has(c))) return false;
+    for (const c of arrows[i].cells) occ[c] = -1;
+    for (const [c, k] of shut) if (k === i) shut.delete(c);
+    timer[i] = 0;
+    for (let j = 0; j < timer.length; j++) if (timer[j] > 0 && --timer[j] === 0) return false;
+  }
+  return order.length === arrows.length;
+}
+function generateSolid(spec) {
+  const B = makeSolid(spec.X, spec.Y, spec.Z, SHAPES3[spec.shape] || SHAPES3.box);
+  const taped = spec.tapes ? tapeSolid(B, spec.tapes, rngFrom((spec.seed ^ 0x7a9e31) >>> 0)) : 0;
+  const ban = null;
+  let best = null;
+  const tries = B.N > 500 ? 4 : B.N > 220 ? 8 : 14;
+  for (let k = 0; k < tries; k++) {
+    const rnd = rngFrom((spec.seed + k * 7919) >>> 0), g = buildSolid(B, spec, rnd, ban);
+    tighten3(B, g.arrows, spec, rnd, ban);
+    const p = peel3(B, g.arrows);
+    if (p.rounds < 0) continue;                                            // cannot happen by construction; never ship one
+    let used = 0, wrapped = 0;
+    for (const A of g.arrows) {
+      used += A.cells.length;
+      for (let j = 1; j < A.cells.length; j++) if (B.cells[A.cells[j]].f !== B.cells[A.cells[j - 1]].f) { wrapped++; break; }
+    }
+    const fill = used / B.N, n = g.arrows.length, stubs = g.arrows.filter(A => A.cells.length <= 3).length;
+    const score = fill * 60 + p.rounds * 2.2 - (p.first / n) * 70 + (wrapped / n) * 14 + Math.min(used / n, 9) * 3 - (stubs / n) * 40;
+    if (!best || score > best.score) best = { score, arrows: g.arrows, order: p.order, fill, rounds: p.rounds, first: p.first, wrapped };
+  }
+  let gates = [], order = best.order;
+  if (spec.gates || spec.twoway || spec.clocks) {
+    const D = dress3(B, spec, best, ban, rngFrom((spec.seed ^ 0xd2e55) >>> 0));
+    if (proves3(B, best.arrows, D.gates, D.order)) { gates = D.gates; order = D.order; }
+    else for (const A of best.arrows) { A.timer = 0; }                    // (never seen; if it ever were, the block goes out plain rather than unfair)
+  }
+  return { box: B, taped, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
+}
+/* ================= end paper blocks ================= */

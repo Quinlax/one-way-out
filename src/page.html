@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F3EFE6">
+<title>One Way Out</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Plan: a dot-grid notebook page. Arrows are pen strokes in the chapter's ink (black, royal blue,
+     oxblood, sepia, forest, violet; pale ink on night paper). Vermilion is the red pen: blocked moves
+     and seals. Yellow is the highlighter: hints and where you are. Type: Fraunces italic for numerals
+     and titles, spaced small caps in DM Sans for labels. No boxes; hairlines, underlines, whitespace. */
+  --paper:#F3EFE6; --card:#FBF8F1; --ink:#1B1B1F; --soft:#87827A; --line:rgba(27,27,31,.2);
+  --red:#DD4A2C; --hi:#FFE25A; --hi-ink:#1B1B1F;
+  --display:"Fraunces","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --body:"DM Sans","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.45 var(--body);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:2px}
+.caps{font:500 11px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#paper{position:fixed;inset:0;z-index:0;background-color:var(--paper);box-shadow:inset 0 0 140px rgba(70,48,12,.10)}
+#board{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+/* behind a block the page darkens a little towards its edges, so the block sits in the light */
+.solid #paper{box-shadow:inset 0 0 140px rgba(40,28,8,.13)}
+#gl[hidden],#net[hidden]{display:none}
+#net{position:fixed;right:14px;top:80px;z-index:2;display:block;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+</style>
+<div id="paper" aria-hidden="true"></div>
+<canvas id="gl" aria-hidden="true" hidden></canvas>
+<canvas id="board" aria-label="Puzzle page. Tap an arrow to send it off the page. Pinch to zoom, drag to move."></canvas>
+<canvas id="net" role="img" aria-label="Map of the block unfolded. Tap a side to turn to it." hidden></canvas>
+
+<style>
+#top{position:fixed;top:12px;left:20px;right:10px;z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.lvl{display:flex;align-items:baseline;gap:8px;height:54px;padding:0 8px 0 2px;background:none;border:0}
+.lvl .num{font:italic 500 46px/1 var(--display);font-variant-numeric:lining-nums;letter-spacing:-.02em}
+.lvl svg{width:11px;height:11px;align-self:center;margin:6px 0 0 1px;color:var(--soft)}
+.hearts{margin-left:auto;display:flex;gap:5px;padding:0 6px}
+.hearts[hidden]{display:none}
+.hearts svg{width:17px;height:17px;display:block}
+.hearts path{fill:var(--ink);stroke:var(--ink);stroke-width:2;stroke-linejoin:round;transition:fill .2s}
+.hearts .lost{opacity:.5}
+.hearts .lost path{fill:transparent}
+.hearts .hit{animation:hit .42s cubic-bezier(.3,1.6,.5,1)}
+@keyframes hit{0%{transform:scale(1.7)}40%{transform:scale(.8)}100%{transform:scale(1)}}
+.icon-btn{display:grid;place-items:center;flex:none;width:46px;height:46px;padding:0;background:none;border:0}
+.icon-btn[hidden]{display:none}
+.icon-btn svg{width:22px;height:22px;display:block}
+#menuBtn{margin-left:auto}
+.hearts:not([hidden])+#menuBtn{margin-left:0}
+</style>
+<header id="top">
+  <button class="lvl" id="levelBtn" type="button" aria-label="Level 1. Open the contents.">
+    <span class="caps" id="tabK">No.</span><span class="num" id="levelNum">1</span>
+    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
+  </button>
+  <div class="hearts" id="hearts" role="img" aria-label="3 hearts left">
+    <svg viewBox="0 0 24 24"><path d="M12 20.5s-8-5-8-10.7A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>
+    <svg viewBox="0 0 24 24"><path d="M12 20.5s-8-5-8-10.7A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>
+    <svg viewBox="0 0 24 24"><path d="M12 20.5s-8-5-8-10.7A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>
+  </div>
+  <button class="icon-btn" id="menuBtn" type="button" aria-label="Menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8h16M4 16h11"/></svg>
+  </button>
+</header>
+
+<style>
+#bottom{position:fixed;left:22px;right:12px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#tip{margin:0 auto 2px;max-width:30ch;text-align:center;font:italic 400 17px/1.35 var(--display);text-wrap:balance;pointer-events:none}
+#tip[hidden],#toast[hidden]{display:none}
+#toast{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);width:max-content;max-width:min(100%,330px);box-sizing:border-box;margin:0;padding:10px 16px 11px;border-radius:3px;background:var(--ink);color:var(--paper);font:italic 400 16px/1.3 var(--display);text-align:center;text-wrap:balance;pointer-events:none;animation:toast .22s ease-out}
+@keyframes toast{from{transform:translate(-50%,8px);opacity:0}}
+.bar{display:flex;align-items:flex-end;gap:6px}
+.prog{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding-bottom:9px;margin-right:8px}
+.prog-top{display:flex;align-items:baseline;gap:8px}
+.prog-n{font:italic 500 28px/1 var(--display);font-variant-numeric:lining-nums}
+.prog-n.tick{animation:tick .2s ease-out}
+@keyframes tick{from{transform:translateY(-5px);opacity:.35}}
+/* how many arrows the current pull has taken, written over a swipe of highlighter */
+#pull{position:relative;isolation:isolate;margin-left:auto;display:flex;align-items:baseline;gap:5px;padding:0 3px;color:var(--hi-ink);animation:pullin .16s ease-out}
+#pull[hidden]{display:none}
+.prog-top{white-space:nowrap}
+.prog-top:has(#pull:not([hidden])) #countOf{display:none}
+#pull::before{content:"";position:absolute;z-index:-1;left:-5px;right:-5px;top:3px;bottom:-4px;background:var(--hi);border-radius:3px 9px 4px 8px;transform:rotate(-1.5deg)}
+#pull b{font:italic 500 23px/1 var(--display);font-variant-numeric:lining-nums}
+#pull b i{font:500 13px/1 var(--body);font-style:normal;margin-right:1px;vertical-align:2px}
+#pull .caps{color:inherit}
+#pull.tick b{display:inline-block;animation:pulltick .18s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pullin{from{transform:scale(.7);opacity:0}}
+@keyframes pulltick{from{transform:scale(1.5) rotate(-6deg)}}
+.track{position:relative;height:1px;background:var(--line)}
+.track i{position:absolute;left:0;top:-1px;height:3px;width:0;border-radius:2px;background:var(--ink);transition:width .25s ease-out}
+/* the hint button is a swipe of highlighter */
+.hint{position:relative;z-index:0;height:48px;padding:0 16px;background:none;border:0;color:var(--hi-ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase}
+.hint::before{content:"";position:absolute;z-index:-1;left:5px;right:5px;top:12px;bottom:11px;background:var(--hi);border-radius:3px 10px 4px 9px;transform:rotate(-1.6deg)}
+.hint:active::before{filter:brightness(.93)}
+</style>
+<footer id="bottom">
+  <p id="toast" role="status" hidden></p>
+  <p id="tip" hidden></p>
+  <div class="bar">
+    <div class="prog">
+      <div class="prog-top"><span class="prog-n" id="count">0</span><span class="caps" id="countOf">of 0 cleared</span><span id="pull" role="status" hidden><span class="caps">Pull</span><b><i>&times;</i><span id="pullN">2</span></b></span></div>
+      <div class="track"><i id="fill"></i></div>
+    </div>
+    <button class="icon-btn" id="fitBtn" type="button" aria-label="Show the whole page" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+    </button>
+    <button class="hint" id="hintBtn" type="button">Hint</button>
+  </div>
+</footer>
+
+<style>
+/* the contents page: always black ink on the plain paper, whatever chapter is open */
+#map{--ink:#1B1B1F;--soft:#87827A;--line:rgba(27,27,31,.2);position:fixed;inset:0;z-index:4;background:#F3EFE6;color:var(--ink);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;color-scheme:light}
+#map[hidden]{display:none}
+#map{animation:mapin .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes mapin{from{transform:translateY(22px);opacity:0}}
+/* the sketchbook: every picture page you have cleared, stamped into a strip */
+.rank{padding:22px 0 20px;border-bottom:1px solid var(--line)}
+.rank h2{margin:8px 0 6px;font:italic 500 34px/1 var(--display)}
+.rank-n{margin:0 0 12px;font:400 14px/1.4 var(--body);color:var(--soft)}
+.rank-bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.rank-bar i{display:block;height:100%;background:var(--ink);border-radius:2px}
+.seals{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 12px;padding:6px 0 18px}
+.seal-it{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.seal-it b{font:500 12px/1.2 var(--body);letter-spacing:.02em;color:var(--soft)}
+.seal-it.on b{color:var(--ink)}
+.seal-it span:last-child{font:400 11px/1.35 var(--body);color:var(--soft)}
+.book{display:flex;flex-direction:column;gap:12px;padding:24px 0 6px;border-bottom:1px solid var(--line)}
+.book-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.book h2{margin:0;font:italic 500 26px/1 var(--display)}
+.book-n{margin:0;font:italic 500 19px/1 var(--display);font-variant-numeric:lining-nums;color:var(--soft)}
+.book-strip{display:flex;gap:10px;margin:0 -22px;padding:6px 22px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
+.book-strip::-webkit-scrollbar{display:none}
+.pic{flex:none;width:68px;margin:0;display:flex;flex-direction:column;align-items:center;gap:9px;scroll-snap-align:start}
+.pic canvas{display:block;width:68px;height:85px}
+.pic.on canvas{filter:url(#rough)}
+.pic:nth-child(3n+1) canvas{transform:rotate(-3deg)}.pic:nth-child(3n+2) canvas{transform:rotate(2deg)}.pic:nth-child(3n) canvas{transform:rotate(-1deg)}
+.pic figcaption{font:500 10px/1.25 var(--body);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--soft)}
+.pic.on figcaption{color:var(--ink)}
+.map-in{max-width:520px;margin:0 auto;padding:12px 22px 56px;display:flex;flex-direction:column}
+.map-top{display:flex;align-items:center;gap:6px;margin-left:-12px}
+.map-top h1{flex:1;margin:0;font:italic 500 32px/1 var(--display);letter-spacing:-.01em}
+.map-stars{display:flex;align-items:baseline;gap:6px;margin:0;font:italic 500 26px/1 var(--display);font-variant-numeric:lining-nums}
+.map-stars svg{width:15px;height:15px;fill:currentColor}
+.st{display:flex;gap:1px}
+.st .off{opacity:.2}
+.daily{position:relative;display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin-top:14px;padding:18px 0;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.daily-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.daily-k{font:500 11px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+.daily-t{font:italic 500 28px/1 var(--display)}
+.daily-s{font-size:14px;line-height:1.3;color:var(--soft)}
+.daily-r{position:relative;z-index:0;flex:none;padding:14px 14px;font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--hi-ink)}
+.daily-r::before{content:"";position:absolute;z-index:-1;inset:6px 2px;background:var(--hi);border-radius:3px 10px 4px 9px;transform:rotate(-1.6deg)}
+.daily-r.st{padding:0;gap:2px}
+.daily-r.st::before{display:none}
+.daily-r.st svg{width:22px;height:22px;fill:var(--ink)}
+.chap{--c-soft:color-mix(in srgb,var(--c-ink) 55%,var(--c-paper));display:flex;flex-direction:column;gap:8px;padding:26px 0 24px;border-bottom:1px solid var(--line);color:var(--c-ink)}
+.chap.night{margin:0 -22px;padding:26px 22px 28px;background:var(--c-paper);border-bottom:0}
+.chap.shut{opacity:.5}
+.chap :focus-visible{outline-color:var(--c-ink)}
+.chap-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.chap-k{margin:0 0 8px;font:500 11px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--c-soft)}
+.chap h2{margin:0;font:italic 500 34px/.95 var(--display);letter-spacing:-.01em}
+.chap-s{display:flex;align-items:baseline;gap:5px;margin:0 0 2px;font:italic 500 21px/1 var(--display);font-variant-numeric:lining-nums}
+.chap-s svg{width:12px;height:12px;fill:currentColor}
+.chap-sub{margin:0;font-size:14.5px;line-height:1.4;color:var(--c-soft)}
+.chap.blocks .chap-k{color:var(--hi-ink);position:relative;isolation:isolate;align-self:flex-start;display:inline-block}
+.chap.blocks .chap-k::before{content:"";position:absolute;z-index:-1;inset:-4px -7px;background:var(--hi);border-radius:3px 9px 4px 8px;transform:rotate(-1.2deg)}
+.nodes{display:grid;grid-template-columns:repeat(5,1fr);gap:16px 4px;margin-top:14px}
+.node{display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;border:0;background:none;color:inherit}
+.node b{position:relative;z-index:0;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1.3px solid currentColor;font:italic 500 20px/1 var(--display);font-variant-numeric:lining-nums}
+.node.done b{background:var(--c-ink);border-color:var(--c-ink);color:var(--c-paper)}
+.node.cur b::before{content:"";position:absolute;z-index:-1;inset:-7px -9px;background:var(--hi);border-radius:5px 14px 6px 12px;transform:rotate(-4deg)}
+.node.cur:not(.done) b{color:var(--hi-ink);border-color:var(--hi-ink)}
+.node:disabled{opacity:.36;cursor:default}
+.node:disabled b{border-style:dashed}
+.node:disabled .st{visibility:hidden}
+.node .st svg{width:10px;height:10px;fill:currentColor}
+.chap.vol{padding:22px 0 24px}
+.chap.vol.night{padding:24px 22px 26px}
+.chap.vol h3{margin:0;font:italic 500 27px/1 var(--display);letter-spacing:-.01em}
+.chap.vol .chap-s{font-size:16px}
+.chap.vol .chap-s svg{width:10px;height:10px}
+.chap.blocks{border-bottom:0;padding-bottom:6px}
+.mono{position:relative;z-index:0;display:flex;align-items:center;gap:14px;margin-top:20px;padding:10px 16px 10px 12px;border:1.3px solid currentColor;border-radius:4px;background:none;color:inherit;text-align:left}
+.mono canvas{flex:none;display:block}
+.mono .mt{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mono small{font:500 10.5px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--c-soft)}
+.mono b{font:italic 500 23px/1 var(--display);letter-spacing:-.01em}
+.mono .st{margin-left:auto;display:flex;gap:2px;flex:none}
+.mono .st svg{width:12px;height:12px;fill:currentColor}
+.mono .st svg.off{opacity:.28}
+.mono:disabled{opacity:.4;border-style:dashed;cursor:default}
+.mono:disabled .st{visibility:hidden}
+.mono.cur::before{content:"";position:absolute;z-index:-1;inset:-5px -6px;background:var(--hi);border-radius:5px 12px 6px 10px;transform:rotate(-.7deg)}
+.mono.cur{color:var(--hi-ink);border-color:var(--hi-ink)}
+.mono.cur small{color:inherit;opacity:.7}
+.shelf{margin:16px -22px 0}
+.shelf-k{margin:0 22px 4px;font:500 11px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--c-soft)}
+.shelf-row{display:flex;align-items:flex-end;overflow-x:auto;padding:8px 14px 2px;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+.shelf-row::-webkit-scrollbar{display:none}
+.tro{flex:none;display:flex;flex-direction:column;align-items:center;padding:0;border:0;background:none;color:inherit}
+.tro canvas{display:block;margin:0 8px -1px;filter:drop-shadow(0 1px 0 rgba(40,30,12,.25))}
+.tro span{box-sizing:border-box;width:100%;padding-top:7px;border-top:4px solid var(--c-ink);font:italic 500 13px/1 var(--display);font-variant-numeric:lining-nums;color:var(--c-soft);text-align:center;box-shadow:0 -1px 0 rgba(255,255,255,.5) inset}
+.tro:active canvas{transform:translateY(-3px)}
+.tabs{position:sticky;top:0;z-index:3;display:flex;gap:24px;margin:4px -22px 0;padding:16px 22px 0;background:#F3EFE6;border-bottom:1px solid var(--line)}
+.tabs button{padding:0 0 13px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:none;font:600 11.5px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.pane[hidden]{display:none}
+.pane>.daily:first-child{margin-top:22px}
+#cover{--ink:#1B1B1F;--soft:#87827A;position:fixed;inset:0;z-index:40;display:flex;justify-content:center;background:#F3EFE6 radial-gradient(120% 70% at 50% 0%,#FBF8F1 0%,#F3EFE6 60%,#EAE4D6 100%);color:var(--ink);overflow:hidden;color-scheme:light}
+#cover[hidden]{display:none}
+#cover.out{animation:coverout .44s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes coverout{to{transform:translateY(-102%)}}
+.cover-in{box-sizing:border-box;width:100%;max-width:520px;height:100%;padding:max(26px,env(safe-area-inset-top)) 28px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.cover-art{flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;padding:6px 10px 0}
+.cover-art svg{display:block;width:100%;height:100%;max-width:320px;max-height:320px;overflow:visible}
+.cover-art path{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--n);stroke-dashoffset:var(--n);animation:coverdraw 1s cubic-bezier(.3,.7,.2,1) forwards;animation-delay:var(--d)}
+.cover-art polygon{fill:currentColor;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round;opacity:0;animation:coverfade .28s ease forwards;animation-delay:calc(var(--d) + .7s)}
+.cover-art circle{fill:currentColor;stroke:none;opacity:0;animation:coverfade .2s ease forwards;animation-delay:var(--d)}
+@keyframes coverdraw{to{stroke-dashoffset:0}}
+@keyframes coverfade{to{opacity:1}}
+.cover-k{margin:22px 0 12px;font:500 11px/1 var(--body);letter-spacing:.22em;text-transform:uppercase;color:var(--soft)}
+#cover h1{margin:0 0 28px;font:italic 500 clamp(54px,18vw,74px)/.88 var(--display);letter-spacing:-.03em}
+.cover-go{display:flex;flex-direction:column;gap:10px}
+.cta{box-sizing:border-box;height:58px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--ink);border-radius:3px;background:var(--ink);color:#F7F3EA;font:600 12.5px/1 var(--body);letter-spacing:.2em;text-transform:uppercase}
+.cta small{font:italic 500 20px/1 var(--display);letter-spacing:0;text-transform:none}
+.cta.alt{background:none;color:var(--ink)}
+.cta.line{height:50px;padding:0 2px;border:0;border-bottom:1px solid rgba(27,27,31,.22);border-radius:0;background:none;color:var(--ink);font-weight:500}
+.cta.line small{font-size:17px;color:var(--soft)}
+.cta:active{transform:translateY(1px)}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin:18px 0 0;font-size:13px;color:var(--soft)}
+.cover-foot button{padding:6px 0;border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;text-underline-offset:4px}
+@media (prefers-reduced-motion:reduce){.cover-art path{animation:none;stroke-dashoffset:0}.cover-art polygon,.cover-art circle{animation:none;opacity:1}#cover.out{animation:none}}
+.vol-more{margin:0;padding:18px 0 22px;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.4;color:var(--soft)}
+</style>
+<section id="cover" aria-label="One Way Out" hidden>
+  <div class="cover-in">
+    <div id="coverArt" class="cover-art"></div>
+    <p class="cover-k">A puzzle of arrows, on paper</p>
+    <h1>One<br>Way Out</h1>
+    <div class="cover-go">
+      <button id="coverMain" class="cta" type="button"></button>
+      <button id="coverAlt" class="cta alt" type="button"></button>
+      <button id="coverDaily" class="cta line" type="button"></button>
+    </div>
+    <p class="cover-foot"><span id="coverRank"></span><button id="coverMap" type="button">Contents</button></p>
+  </div>
+</section>
+<section id="map" aria-label="Contents" hidden>
+  <div class="map-in">
+    <div class="map-top">
+      <button class="icon-btn" id="mapBack" type="button" aria-label="Back to the page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <h1>One Way Out</h1>
+      <p class="map-stars" aria-label="Stars collected"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.9 6.45.9-4.7 4.5 1.15 6.4L12 17.45 6.25 20.5l1.15-6.4-4.7-4.5 6.45-.9z"/></svg><span id="mapStars">0</span></p>
+    </div>
+    <div id="mapBody" style="display:contents"></div>
+  </div>
+</section>
+
+<style>
+.scrim{position:fixed;inset:0;z-index:5;display:grid;grid-template-columns:minmax(0,348px);justify-content:center;align-items:center;padding:24px;background:rgba(26,21,12,.4);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.scrim[hidden]{display:none}
+.plate{position:relative;box-sizing:border-box;width:100%;min-width:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:30px 28px 24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 54px rgba(30,22,8,.26),0 2px 6px rgba(30,22,8,.12);animation:plate .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes plate{from{transform:translateY(16px) rotate(-.6deg);opacity:0}}
+.plate h2{margin:0;font:italic 500 46px/.95 var(--display);letter-spacing:-.02em;text-wrap:balance}
+.plate p{margin:0;font-size:15.5px;line-height:1.5}
+.plate p.caps{font-size:11px;line-height:1}
+/* a pen flourish drawn under the title */
+.swash{display:block;width:178px;height:16px;margin:-8px 0 -2px -2px;overflow:visible;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.swash path{stroke-dasharray:1;stroke-dashoffset:1}
+.scrim:not([hidden]) .swash path{animation:swash .62s .22s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes swash{to{stroke-dashoffset:0}}
+/* stars are stamped: they land hard, a little crooked, with a ring of ink */
+.stars{display:flex;gap:6px;margin-left:-2px}
+.stars span{position:relative;display:block;width:38px;height:38px}
+.stars span:nth-child(1){transform:rotate(-7deg)}.stars span:nth-child(2){transform:rotate(4deg)}.stars span:nth-child(3){transform:rotate(-3deg)}
+.stars svg{display:block;width:38px;height:38px;fill:none;stroke:var(--line);stroke-width:1.1;stroke-linejoin:round;stroke-dasharray:1.6 2.2}
+.stars span.on svg{fill:var(--ink);stroke:var(--ink);stroke-dasharray:none;filter:url(#rough);animation:stamp .3s cubic-bezier(.2,.7,.3,1)}
+.stars span::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1.5px solid var(--ink);opacity:0;pointer-events:none}
+.stars span.on::after{animation:ring .5s ease-out}
+@keyframes stamp{0%{transform:scale(2.5);opacity:0}55%{transform:scale(.92);opacity:1}100%{transform:none}}
+@keyframes ring{0%{transform:scale(.5);opacity:.5}100%{transform:scale(1.8);opacity:0}}
+/* a picture page leaves its stamp in the corner of the card */
+/* stamps: a ringed seal with a mark in it, pressed on a little crooked */
+.seal{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:1.5px dashed var(--line);font:italic 600 15px/1 var(--display);font-variant-numeric:lining-nums;color:var(--soft);transform:rotate(-7deg)}
+.seal.on{border:2px solid var(--ink);color:var(--ink);filter:url(#rough)}
+.seal.on::after{content:"";position:absolute;inset:3px;border:1px solid var(--ink);border-radius:50%}
+.seal.hit{animation:stamp .32s cubic-bezier(.2,.7,.3,1)}
+#winEarn{display:flex;flex-direction:column;gap:10px;margin-top:-2px}
+#winEarn[hidden],#winGoal[hidden]{display:none}
+.earn{display:flex;align-items:center;gap:13px}
+.earn-t{display:flex;flex-direction:column;gap:4px}
+.earn-t b{font:italic 500 20px/1.1 var(--display);color:var(--ink)}
+#winGoal{margin:-4px 0 0;line-height:1.5}
+#winPic{position:absolute;top:20px;right:20px;width:74px;height:92px;transform:rotate(7deg);filter:url(#rough);pointer-events:none}
+#winPic[hidden]{display:none}
+#winPic.on{animation:stamp .32s cubic-bezier(.2,.7,.3,1)}
+.stats{display:flex;gap:22px;margin:0;padding-top:14px;border-top:1px solid var(--line)}
+.stats div[hidden]{display:none}
+.stats dt{white-space:nowrap}
+.stats div{display:flex;flex-direction:column;gap:7px}
+.stats dd{margin:0;font:italic 500 30px/1 var(--display);font-variant-numeric:lining-nums}
+.go,.ghost{display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.go{height:54px;border:0;border-radius:3px;background:var(--ink);color:var(--card);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase}
+.go:active{opacity:.86}
+.go svg{width:18px;height:18px}
+.ghost{height:44px;background:none;border:0;font-size:15px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row b{display:block;font-weight:500;font-size:16px}
+.row small{display:block;margin-top:2px;font-size:13.5px;line-height:1.35;color:var(--soft)}
+.switch{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:48px;height:28px;margin:0;border-radius:14px;border:1.3px solid var(--ink);background:transparent;cursor:pointer;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--ink);transition:transform .15s,background .15s}
+.switch:checked{background:var(--ink)}
+.switch:checked::after{transform:translateX(20px);background:var(--card)}
+.pair{display:flex;gap:10px}
+#saveBox textarea{box-sizing:border-box;width:100%;margin:4px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.55);color:inherit;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;resize:none;word-break:break-all}
+#saveLoad[hidden]{display:none}
+#saveNote{margin:8px 0 0;font-size:13.5px;line-height:1.4;color:var(--soft)}
+#introArt{display:block;width:100%;height:128px;border:1px solid var(--line);border-radius:3px}
+/* a fresh page comes across from the right; the next puzzle is then inked onto it */
+#turn{position:fixed;top:0;bottom:0;left:0;width:calc(100% + 70px);z-index:9;background-color:var(--paper);background-size:180px 180px;transform:translateX(102%);box-shadow:-20px 0 46px rgba(30,22,8,.22)}
+#turn[hidden]{display:none}
+#turn::before{content:"";position:absolute;top:0;bottom:0;left:0;width:74px;background:linear-gradient(90deg,rgba(30,22,8,.14),rgba(30,22,8,0))}
+#turn.in{transform:translateX(-70px);transition:transform .27s cubic-bezier(.35,.05,.2,1)}
+#turn.out{transform:translateX(-70px);opacity:0;transition:opacity .2s ease-out}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<div id="turn" aria-hidden="true" hidden></div>
+
+<div class="scrim" id="winSheet" hidden>
+  <div class="plate" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <p class="caps" id="winKicker">No. 1</p>
+    <h2 id="winTitle">All clear</h2>
+    <svg class="swash" viewBox="0 0 178 16" aria-hidden="true"><path pathLength="1" d="M3 9.5C34 4.5 78 3 116 6.5c20 1.9 37 4.6 54 .5-9 5.6-21 6.8-31 3.2"/></svg>
+    <canvas id="winPic" aria-hidden="true" hidden></canvas>
+    <div class="stars" id="winStars" role="img" aria-label="0 of 3 stars">
+      <span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.85 5.9 6.45.9-4.7 4.5 1.15 6.4L12 17.45 6.25 20.5l1.15-6.4-4.7-4.5 6.45-.9z"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.85 5.9 6.45.9-4.7 4.5 1.15 6.4L12 17.45 6.25 20.5l1.15-6.4-4.7-4.5 6.45-.9z"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.85 5.9 6.45.9-4.7 4.5 1.15 6.4L12 17.45 6.25 20.5l1.15-6.4-4.7-4.5 6.45-.9z"/></svg></span>
+    </div>
+    <p id="winNote">Not one mistake.</p>
+    <div id="winEarn" hidden></div>
+    <p id="winGoal" class="caps" hidden></p>
+    <dl class="stats">
+      <div><dt class="caps">Time</dt><dd id="winTime">0:00</dd></div>
+      <div id="winArrowsBox"><dt class="caps">Arrows</dt><dd id="winArrows">0</dd></div>
+      <div><dt class="caps">Mistakes</dt><dd id="winMiss">0</dd></div>
+      <div id="winPullBox" hidden><dt class="caps">Best pull</dt><dd id="winPull">0</dd></div>
+    </dl>
+    <button class="go" id="nextBtn" type="button"><span id="nextLabel">Next level</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+    </button>
+    <button class="ghost" id="againBtn" type="button">Play this one again</button>
+  </div>
+</div>
+
+<div class="scrim" id="loseSheet" hidden>
+  <div class="plate" role="dialog" aria-modal="true" aria-labelledby="loseTitle">
+    <p class="caps" id="loseKicker">No. 1</p>
+    <h2 id="loseTitle">Out of hearts</h2>
+    <p>Three mistakes used up your hearts. The page resets and you start it again.</p>
+    <button class="go" id="retryBtn" type="button">Try again</button>
+    <button class="ghost" id="relaxBtn" type="button">Turn hearts off and keep going</button>
+  </div>
+</div>
+
+<div class="scrim" id="menuSheet" hidden>
+  <div class="plate" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <h2 id="menuTitle">One Way Out</h2>
+    <div class="rows">
+      <label class="row" for="optSound"><span><b>Sound</b></span><input class="switch" type="checkbox" id="optSound"></label>
+      <label class="row" for="optBuzz"><span><b>Vibration</b></span><input class="switch" type="checkbox" id="optBuzz"></label>
+      <label class="row" for="optHearts"><span><b>Hearts</b><small>Three mistakes restart the page. Off means no limit.</small></span><input class="switch" type="checkbox" id="optHearts"></label>
+    </div>
+    <div class="pair">
+      <button class="ghost" id="restartBtn" type="button">Restart</button>
+      <button class="ghost" id="menuMap" type="button">Contents</button>
+    </div>
+    <div class="pair">
+      <button class="ghost" id="saveOut" type="button">Copy progress</button>
+      <button class="ghost" id="saveIn" type="button">Load progress</button>
+    </div>
+    <div id="saveBox" hidden>
+      <textarea id="saveText" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Progress code"></textarea>
+      <p id="saveNote"></p>
+      <button class="ghost" id="saveLoad" type="button" hidden>Load this code</button>
+    </div>
+    <button class="go" id="menuDone" type="button">Back to the page</button>
+  </div>
+</div>
+
+<div class="scrim" id="introSheet" hidden>
+  <div class="plate" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <p class="caps">New in this chapter</p>
+    <h2 id="introTitle">Crossings</h2>
+    <canvas id="introArt" aria-hidden="true"></canvas>
+    <p id="introText"></p>
+    <button class="go" id="introDone" type="button">Got it</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+/*__CORE__*/
+
+/*__GAME__*/
+})();
+</script>
+</body>
+</html>
