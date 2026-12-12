@@ -63,12 +63,38 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .icon-btn svg{width:22px;height:22px;display:block}
 #menuBtn{margin-left:auto}
 .hearts:not([hidden])+#menuBtn{margin-left:0}
+#streak{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 74px);z-index:2;display:flex;align-items:baseline;gap:7px;padding:2px 10px 8px;transform:translateX(-50%);pointer-events:none;color:var(--ink);transition:opacity .35s}
+#streak[hidden]{display:none}
+#streak.fade{opacity:0}
+#streak b{font:italic 500 34px/1 var(--display);font-variant-numeric:lining-nums}
+#streak span{font:600 10.5px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+#streak.pop b{animation:spop .26s cubic-bezier(.3,1.7,.5,1)}
+@keyframes spop{from{transform:scale(1.45) rotate(-4deg)}}
+#streak svg{position:absolute;left:4px;right:4px;bottom:-2px;width:calc(100% - 8px);height:12px;overflow:visible}
+#streak path{fill:none;stroke:var(--hi);stroke-width:7;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.9}
+#streak.mile path{animation:sdraw .42s ease-out forwards}
+#streak.mile b{animation:smile .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes sdraw{to{stroke-dashoffset:0}}
+@keyframes smile{0%{transform:scale(1.9) rotate(-8deg)}60%{transform:scale(.92)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){#streak b,#streak path{animation:none!important}#streak.mile path{stroke-dashoffset:0}}
+.rclock{margin-left:auto;padding:0 8px;font:italic 500 30px/1 var(--display);font-variant-numeric:tabular-nums lining-nums;transition:color .2s}
+.rclock[hidden]{display:none}
+.rclock:not([hidden])~#menuBtn{margin-left:0}
+.rclock.low{color:var(--red)}
+.rclock.hit{animation:rhit .5s ease-out}
+@keyframes rhit{0%{transform:translateX(0)}20%{transform:translateX(-5px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}100%{transform:none}}
+.cover-modes{display:flex;gap:0;border-bottom:1px solid rgba(27,27,31,.22)}
+.cover-modes[hidden]{display:none}
+.cover-modes button{flex:1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;height:50px;padding:0 2px;background:none;border:0;color:var(--ink);font:500 12.5px/1 var(--body);letter-spacing:.2em;text-transform:uppercase}
+.cover-modes button+button{margin-left:18px;padding-left:18px;border-left:1px solid rgba(27,27,31,.22)}
+.cover-modes small{font:italic 500 17px/1 var(--display);letter-spacing:0;text-transform:none;color:var(--soft)}
 </style>
 <header id="top">
   <button class="lvl" id="levelBtn" type="button" aria-label="Level 1. Open the contents.">
     <span class="caps" id="tabK">No.</span><span class="num" id="levelNum">1</span>
     <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
   </button>
+  <span class="rclock" id="rushClock" role="timer" aria-label="Time left" hidden>3:00</span>
   <div class="hearts" id="hearts" role="img" aria-label="3 hearts left">
     <svg viewBox="0 0 24 24"><path d="M12 20.5s-8-5-8-10.7A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>
     <svg viewBox="0 0 24 24"><path d="M12 20.5s-8-5-8-10.7A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>
@@ -78,6 +104,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8h16M4 16h11"/></svg>
   </button>
 </header>
+<div id="streak" aria-hidden="true" hidden><b id="streakN">4</b><span>in a row</span><svg viewBox="0 0 120 14"><path pathLength="1" d="M3 9C26 4.5 58 3.5 86 6c12 1.1 22 2.6 31 .6"/></svg></div>
 
 <style>
 #bottom{position:fixed;left:22px;right:12px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:10px;pointer-events:none}
@@ -112,6 +139,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .hint:active::before{filter:brightness(.93)}
 .undo{height:48px;padding:0 10px;background:none;border:0;color:var(--ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
 .undo[hidden]{display:none}
+.hint:disabled{opacity:.45;letter-spacing:.14em}
+#hearts.one>:nth-child(n+2){display:none}
 .undo:disabled{opacity:.28}
 .undo.nudge{animation:nudge .9s ease 2}
 @keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
@@ -152,6 +181,16 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .seal-it span:last-child{font:400 11px/1.35 var(--body);color:var(--soft)}
 .book{display:flex;flex-direction:column;gap:12px;padding:24px 0 6px;border-bottom:1px solid var(--line)}
 .book-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pen-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 0 18px}
+.pen{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:10px 12px 12px;text-align:left;background:none;border:1px solid var(--line);border-radius:4px;color:var(--ink)}
+.pen-pic{display:block;width:100%;height:50px;margin-bottom:4px}
+.pen b{font:italic 500 19px/1.1 var(--display)}
+.pen span{font-size:12.5px;line-height:1.3;color:var(--soft)}
+.pen.cur{border:1.5px solid var(--ink);padding:9.5px 11.5px 11.5px}
+.pen.cur span{color:var(--ink);font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+.pen.shut b{color:var(--soft)}
+.pen:disabled{cursor:default}
+.pen:not(:disabled):active{transform:translateY(1px)}
 .book h2{margin:0;font:italic 500 26px/1 var(--display)}
 .book-n{margin:0;font:italic 500 19px/1 var(--display);font-variant-numeric:lining-nums;color:var(--soft)}
 .book-strip{display:flex;gap:10px;margin:0 -22px;padding:6px 22px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
@@ -170,6 +209,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .st{display:flex;gap:1px}
 .st .off{opacity:.2}
 .daily{position:relative;display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin-top:14px;padding:18px 0;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.daily.mode{margin-top:0;border-top:0}
 .daily-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
 .daily-k{font:500 11px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
 .daily-t{font:italic 500 28px/1 var(--display)}
@@ -271,6 +311,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
       <button id="coverMain" class="cta" type="button"></button>
       <button id="coverAlt" class="cta alt" type="button"></button>
       <button id="coverDaily" class="cta line" type="button"></button>
+      <div id="coverModes" class="cover-modes" hidden><button id="coverRush" type="button"><span>Rush</span><small>3 min</small></button><button id="coverZen" type="button"><span>Zen</span><small>no end</small></button></div>
     </div>
     <p class="cover-foot"><span id="coverRank"></span><button id="coverMap" type="button">Contents</button></p>
   </div>

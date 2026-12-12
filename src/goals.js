@@ -109,6 +109,21 @@ function buildDailyBlock(box) {
   d.addEventListener('click', () => { closeMap(); if (mode === 'solid' && blockNo === 0 && !over) return; go('solid', 0, null); });
   box.appendChild(d);
 }
+/* Rush and Zen, below the two daily cards */
+function buildModes(box) {
+  const rb = (save.rush && save.rush.best) | 0;
+  const card = (k, t, sub, go2, cls) => {
+    const d = el('button', 'daily mode ' + cls); d.type = 'button';
+    const dl = el('span', 'daily-l');
+    dl.appendChild(el('span', 'daily-k', k)); dl.appendChild(el('span', 'daily-t', t)); dl.appendChild(el('span', 'daily-s', sub));
+    d.appendChild(dl);
+    const dr = el('span', 'daily-r'); dr.textContent = 'Play'; d.appendChild(dr);
+    d.addEventListener('click', () => { closeMap(); go2(); });
+    box.appendChild(d);
+  };
+  card('Rush · three minutes', rb ? 'Best: ' + rb + (rb === 1 ? ' page' : ' pages') : 'Against the clock', 'Small pages, one after another. A mistake costs five seconds.', () => startRush(), 'm-rush');
+  card('Zen · no end', 'Just the pages', 'No hearts, no stars, no clock. Pages keep coming until you stop.', () => startZen(), 'm-zen');
+}
 function buildStamps(box) {
   const s = save.st, sec = el('section', 'book stamps'), head = el('div', 'book-h'), grid = el('div', 'seals');
   let got = 0;

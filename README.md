@@ -6,6 +6,13 @@ Play it: https://quinlax.github.io/one-way-out/
 
 On a phone, open that address in Chrome or Samsung Internet and choose **Install app** (or **Add to Home screen**). After the first visit it opens with no network.
 
+## What is in the game
+
+- Pages in chapters, each chapter with an idea of its own: gold arrows to free in the fewest moves, swinging slashes, countdowns, Thin Ice (one mistake restarts the page), Without a Net (no hints), and more.
+- Paper Blocks: the same rules on 3D blocks, bound in volumes that end on a monument.
+- Rush (three minutes of quick pages) and Zen (endless calm pages, no hearts or stars).
+- A daily page and a daily block, stamps, and a new pen for every rank.
+
 ## What is here
 
 - `index.html`, `manifest.webmanifest`, `sw.js`, icons: the app itself, as served.

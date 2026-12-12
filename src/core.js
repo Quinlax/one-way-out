@@ -86,12 +86,24 @@ const CHAPTERS = [
   { name: 'Both Ways', theme: 'forest', mech: 'twoway', sub: 'Two-headed arrows leave by either end' },
   { name: 'Night Pages', theme: 'night', mech: 'all', sub: 'Every rule at once, on bigger pages' },
   { name: 'Long Hand', theme: 'violet', mech: 'all', sub: 'Long tangles for patient hands' },
+  // from here on every chapter has its own idea, so the game does not start over with the same chapters
+  { name: 'Gold Rush', theme: 'kraft', mech: 'gold', sub: 'A gold arrow on every other page', kinds: ['clear', 'rescue', 'quick', 'rescue', 'clear', 'rescue', 'swing', 'rescue', 'clear', 'rescue'] },
+  { name: 'Pendulum', theme: 'blueprint', mech: 'swing', sub: 'Swinging slashes on page after page', kinds: ['swing', 'clear', 'swing', 'rescue', 'clear', 'swing', 'quick', 'swing', 'swing', 'clear'] },
+  { name: 'Thin Ice', theme: 'chalk', mech: 'all', rule: 'onelife', sub: 'One mistake and the page starts again' },
+  { name: 'Clockwork', theme: 'sepia', mech: 'clock', sub: 'Countdowns on every page, tighter than before', kinds: ['clear', 'clear', 'quick', 'rescue', 'clear', 'clear', 'quick', 'clear', 'swing', 'clear'] },
+  { name: 'Hall of Mirrors', theme: 'teal', mech: 'mirrors', sub: 'More slashes than you can count, some of them swinging', kinds: ['clear', 'swing', 'quick', 'rescue', 'clear', 'swing', 'clear', 'swing', 'rescue', 'clear'] },
+  { name: 'Knots', theme: 'violet', mech: 'knots', sub: 'Lines woven over and under, and over again' },
+  { name: 'Without a Net', theme: 'oxblood', mech: 'all', rule: 'nohint', sub: 'No hints in this chapter. You are on your own' },
+  { name: 'Grand Hand', theme: 'night', mech: 'grand', sub: 'The biggest pages in the book, every rule' },
 ];
 const ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
+/* Past the last chapter the book goes round again from the second, harder: every rule, plus that chapter's own idea. */
 function chapterInfo(c) {
-  const base = CHAPTERS[c % CHAPTERS.length], lap = Math.floor(c / CHAPTERS.length);
+  const n = CHAPTERS.length, lap = c < n ? 0 : 1 + Math.floor((c - n) / (n - 1)), base = c < n ? CHAPTERS[c] : CHAPTERS[1 + ((c - n) % (n - 1))];
   return { index: c, first: c * 10 + 1, theme: base.theme, name: base.name + (lap < ROMAN.length ? ROMAN[lap] : ' ' + (lap + 1)),
-           mech: lap ? 'all' : base.mech, sub: lap ? 'Every rule at once, on bigger pages' : base.sub };
+           mech: lap && (base.mech === 'cross' || base.mech === 'gates' || base.mech === 'twoway' || base.mech === 'timers' || base.mech === '') ? 'all' : base.mech,
+           rule: base.rule || '', kinds: base.kinds || null, lap,
+           sub: lap ? base.sub.replace(/\.$/, '') + '. Every rule at once' : base.sub };
 }
 
 function sizeFor(shape, w, h) {
@@ -120,13 +132,14 @@ const picLevel = k => (k === 0 ? 10 : Math.ceil(k / 2) * 10 + (k % 2 ? 5 : 10));
 
 function levelSpec(level) {
   const r = rngFrom(level * 7919 + 13);
-  const c = Math.floor((level - 1) / 10), i = (level - 1) % 10, boss = i === 9;
-  let kind = c === 0 ? FIRST_KINDS[i] : PAGE_KINDS[i];
+  const c = Math.floor((level - 1) / 10), i = (level - 1) % 10, boss = i === 9, ch = chapterInfo(c), mech = ch.mech;
+  let kind = c === 0 ? FIRST_KINDS[i] : (ch.kinds || PAGE_KINDS)[i];
   if (kind === 'swing' && level < swingsFrom) kind = 'clear';
   let w, h;
   if (c === 0) { [w, h] = FIRST[kind === 'quick' ? i - 2 : i]; }
   else {
     w = Math.min(15, Math.round(9.6 + 0.9 * Math.min(c, 7) + i * 0.22)) + (boss || c % 8 === 6 ? 1 : 0);       // never more columns than read well at phone width
+    if (c >= 8 && kind === 'clear') w = [10, 12, 14, 12, 15, 13, 11, 14, 16, 15][i] + (mech === 'grand' ? 2 : 0);      // a wave of sizes, not a plateau
     if (kind === 'quick') w = Math.min(9, 7 + Math.floor(c / 3));
     else if (kind === 'swing') w = Math.max(9, w - 2);
     else if (i === 8) w = Math.min(16, w + 1);
@@ -135,7 +148,7 @@ function levelSpec(level) {
   let shape = 'panel';
   const pk = picIndex(c, i), pic = pk < 0 ? null : PICS[pk];       // picture pages: one to end the first chapter, then two a chapter
   if (pic) shape = pic.key;
-  else if (level >= 7 && kind === 'clear' && (i === 1 || i === 7 || (c === 0 && i === 6))) shape = SHAPE_CYCLE[(c * 2 + (i === 7 ? 1 : 0)) % SHAPE_CYCLE.length];
+  else if (level >= 7 && kind === 'clear' && (i === 1 || i === 7 || (c === 0 && i === 6) || (mech === 'knots' && i === 5))) shape = SHAPE_CYCLE[(c * 2 + (i === 7 ? 1 : i === 5 ? 3 : 0)) % SHAPE_CYCLE.length];
   [w, h] = sizeFor(shape, w, h);
   const tier = c >= 8 ? 7 : c, cells = w * h * SHAPE_INFO[shape].f;
   const spec = { w, h, shape, style: pic ? (pic.sym ? 'mirror' : c % 2 ? 'thread' : 'scatter') : c === 0 ? FIRST_STYLES[i] : STYLE_CYCLE[(i + c * 3) % 10],
@@ -148,6 +161,14 @@ function levelSpec(level) {
   else if (tier === 4) { spec.timers = 1 + Math.floor(i / 4); spec.gates = i % 2 ? (i > 5 ? 2 : 1) : 0; if (i % 3 === 0) spec.mirrors = Math.round(cells * 0.015); }
   else if (tier === 5) { spec.twoway = 0.14 + 0.01 * i; spec.timers = i > 4 ? 2 : 1; spec.gates = i % 2 ? 2 : 1; if (i % 3 === 1) spec.mirrors = Math.round(cells * 0.015); }
   else if (tier >= 6) { spec.gates = 2 + Math.floor(r() * 3); spec.timers = 2 + Math.floor(r() * 3); spec.twoway = 0.1 + r() * 0.1; spec.mirrors = Math.round(cells * (0.008 + r() * 0.014)); spec.slack = tier > 6 ? 3 : 4; }
+  // each later chapter leans on its own idea
+  if (mech === 'gold' || mech === 'swing') spec.timers = 0;
+  if (mech === 'swing') { spec.gates = Math.max(spec.gates, 1); spec.twoway = 0.12; }
+  if (mech === 'clock') { spec.timers = 3 + Math.floor(r() * 3); spec.slack = 2; spec.twoway = 0.18; spec.gates = 1; spec.mirrors = Math.round(cells * 0.01); }
+  if (mech === 'mirrors') { spec.mirrors = clampN(Math.round(cells * 0.065), 6, 16); spec.cross = 0.08; spec.timers = Math.min(spec.timers, 1); spec.gates = Math.min(spec.gates, 1); if (kind === 'clear' && !pic) spec.style = i % 2 ? 'turn' : 'mirror'; }
+  if (mech === 'knots') { spec.cross = 0.5; spec.timers = Math.min(spec.timers, 1); if (kind === 'clear' && !pic) spec.style = i % 3 === 2 ? 'trunks' : 'weave'; }
+  if (ch.rule === 'onelife') { spec.timers = Math.min(spec.timers, 2); spec.slack = 4; }
+  if (mech === 'grand') spec.maxLen = 14;
   if (kind === 'rescue') {                                 // how deep the gold arrow is buried
     const lo = c === 0 ? 3 : Math.min(8, 4 + Math.floor(c / 2) + (i === 6 ? 1 : 0));
     spec.par = [lo, lo + (c === 0 ? (i < 6 ? 1 : 2) : 3)]; spec.timers = 0;
@@ -155,7 +176,7 @@ function levelSpec(level) {
   } else if (kind === 'swing') {                           // slashes that flip each time an arrow passes
     spec.timers = 0; spec.gates = Math.min(spec.gates, 1);
     spec.mirrors = Math.max(spec.mirrors, clampN(Math.round(cells * 0.035), 4, 9));
-    spec.swings = level < 30 ? 1 : clampN(2 + (i === 8 && c >= 4 ? 1 : 0), 1, 3);
+    spec.swings = level < 30 ? 1 : clampN(2 + ((i === 8 && c >= 4) || mech === 'swing' || mech === 'mirrors' ? 1 : 0), 1, 3);
     if (spec.style === 'mirror' || spec.style === 'turn' || spec.style === 'spiral') spec.style = 'scatter';
   } else if (kind === 'quick') { spec.timers = Math.min(spec.timers, 1); spec.gates = Math.min(spec.gates, 1); spec.free = Math.max(spec.free || 0, 0.2); }
   return withStyle(spec);
@@ -1149,5 +1170,25 @@ function generateLevel(spec) {
   }
   const G = generateBase(Object.assign({}, spec, { kind: 'clear' })); G.kind = 'clear';     // never seen in the tests; a plain page rather than nothing
   return G;
+}
+/* Rush: small pages, a little bigger as you go, now and then a gold arrow; only rules already met, and no countdowns
+   (the clock is pressure enough). Zen: roomy, calm pages with no countdowns. */
+function rushSpec(k, seed, tier) {
+  const r = rngFrom(seed + k * 7907), w = Math.min(9, 6 + Math.floor(k / 3)), h = Math.round(w * 1.42), kind = k % 4 === 3 ? 'rescue' : 'clear';
+  const style = ['scatter', 'thread', 'trunks', 'weave', 'spiral', 'scatter'][Math.floor(r() * 6)];
+  const sp = withStyle({ w, h, shape: 'panel', style, maxLen: 8, minLen: 3, free: 0.25, cross: tier >= 1 ? 0.15 : 0, mirrors: tier >= 2 && r() < 0.5 ? 3 : 0,
+                         gates: tier >= 3 && r() < 0.5 ? 1 : 0, timers: 0, twoway: tier >= 5 ? 0.12 : 0, slack: 4, seed: seed + k * 31337 });
+  sp.kind = kind; if (kind === 'rescue') { sp.par = [3, 5]; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
+  return sp;
+}
+function zenSpec(k, seed, tier) {
+  const r = rngFrom(seed + k * 4421), w = 9 + Math.floor(r() * 5);
+  let shape = 'panel';
+  if (r() < 0.4) shape = SHAPE_CYCLE[Math.floor(r() * SHAPE_CYCLE.length)];
+  const [sw, sh] = sizeFor(shape, w, Math.round(w * 1.42));
+  const sp = withStyle({ w: sw, h: sh, shape, style: STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)], maxLen: 10, minLen: 4, free: 0.2, cross: tier >= 1 ? 0.2 : 0,
+                         mirrors: tier >= 2 ? Math.round(sw * sh * 0.02) : 0, gates: tier >= 3 ? 1 : 0, timers: 0, twoway: tier >= 5 ? 0.12 : 0, slack: 4, seed: seed + k * 7717 });
+  sp.kind = 'clear';
+  return sp;
 }
 /* ================= end core ================= */

@@ -68,12 +68,38 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .icon-btn svg{width:22px;height:22px;display:block}
 #menuBtn{margin-left:auto}
 .hearts:not([hidden])+#menuBtn{margin-left:0}
+#streak{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 74px);z-index:2;display:flex;align-items:baseline;gap:7px;padding:2px 10px 8px;transform:translateX(-50%);pointer-events:none;color:var(--ink);transition:opacity .35s}
+#streak[hidden]{display:none}
+#streak.fade{opacity:0}
+#streak b{font:italic 500 34px/1 var(--display);font-variant-numeric:lining-nums}
+#streak span{font:600 10.5px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+#streak.pop b{animation:spop .26s cubic-bezier(.3,1.7,.5,1)}
+@keyframes spop{from{transform:scale(1.45) rotate(-4deg)}}
+#streak svg{position:absolute;left:4px;right:4px;bottom:-2px;width:calc(100% - 8px);height:12px;overflow:visible}
+#streak path{fill:none;stroke:var(--hi);stroke-width:7;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.9}
+#streak.mile path{animation:sdraw .42s ease-out forwards}
+#streak.mile b{animation:smile .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes sdraw{to{stroke-dashoffset:0}}
+@keyframes smile{0%{transform:scale(1.9) rotate(-8deg)}60%{transform:scale(.92)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){#streak b,#streak path{animation:none!important}#streak.mile path{stroke-dashoffset:0}}
+.rclock{margin-left:auto;padding:0 8px;font:italic 500 30px/1 var(--display);font-variant-numeric:tabular-nums lining-nums;transition:color .2s}
+.rclock[hidden]{display:none}
+.rclock:not([hidden])~#menuBtn{margin-left:0}
+.rclock.low{color:var(--red)}
+.rclock.hit{animation:rhit .5s ease-out}
+@keyframes rhit{0%{transform:translateX(0)}20%{transform:translateX(-5px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}100%{transform:none}}
+.cover-modes{display:flex;gap:0;border-bottom:1px solid rgba(27,27,31,.22)}
+.cover-modes[hidden]{display:none}
+.cover-modes button{flex:1;display:flex;align-items:baseline;justify-content:space-between;gap:8px;height:50px;padding:0 2px;background:none;border:0;color:var(--ink);font:500 12.5px/1 var(--body);letter-spacing:.2em;text-transform:uppercase}
+.cover-modes button+button{margin-left:18px;padding-left:18px;border-left:1px solid rgba(27,27,31,.22)}
+.cover-modes small{font:italic 500 17px/1 var(--display);letter-spacing:0;text-transform:none;color:var(--soft)}
 </style>
 <header id="top">
   <button class="lvl" id="levelBtn" type="button" aria-label="Level 1. Open the contents.">
     <span class="caps" id="tabK">No.</span><span class="num" id="levelNum">1</span>
     <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
   </button>
+  <span class="rclock" id="rushClock" role="timer" aria-label="Time left" hidden>3:00</span>
   <div class="hearts" id="hearts" role="img" aria-label="3 hearts left">
     <svg viewBox="0 0 24 24"><path d="M12 20.5s-8-5-8-10.7A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>
     <svg viewBox="0 0 24 24"><path d="M12 20.5s-8-5-8-10.7A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7z"/></svg>
@@ -83,6 +109,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8h16M4 16h11"/></svg>
   </button>
 </header>
+<div id="streak" aria-hidden="true" hidden><b id="streakN">4</b><span>in a row</span><svg viewBox="0 0 120 14"><path pathLength="1" d="M3 9C26 4.5 58 3.5 86 6c12 1.1 22 2.6 31 .6"/></svg></div>
 
 <style>
 #bottom{position:fixed;left:22px;right:12px;bottom:14px;z-index:3;display:flex;flex-direction:column;gap:10px;pointer-events:none}
@@ -117,6 +144,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .hint:active::before{filter:brightness(.93)}
 .undo{height:48px;padding:0 10px;background:none;border:0;color:var(--ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
 .undo[hidden]{display:none}
+.hint:disabled{opacity:.45;letter-spacing:.14em}
+#hearts.one>:nth-child(n+2){display:none}
 .undo:disabled{opacity:.28}
 .undo.nudge{animation:nudge .9s ease 2}
 @keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
@@ -157,6 +186,16 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .seal-it span:last-child{font:400 11px/1.35 var(--body);color:var(--soft)}
 .book{display:flex;flex-direction:column;gap:12px;padding:24px 0 6px;border-bottom:1px solid var(--line)}
 .book-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pen-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 0 18px}
+.pen{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:10px 12px 12px;text-align:left;background:none;border:1px solid var(--line);border-radius:4px;color:var(--ink)}
+.pen-pic{display:block;width:100%;height:50px;margin-bottom:4px}
+.pen b{font:italic 500 19px/1.1 var(--display)}
+.pen span{font-size:12.5px;line-height:1.3;color:var(--soft)}
+.pen.cur{border:1.5px solid var(--ink);padding:9.5px 11.5px 11.5px}
+.pen.cur span{color:var(--ink);font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+.pen.shut b{color:var(--soft)}
+.pen:disabled{cursor:default}
+.pen:not(:disabled):active{transform:translateY(1px)}
 .book h2{margin:0;font:italic 500 26px/1 var(--display)}
 .book-n{margin:0;font:italic 500 19px/1 var(--display);font-variant-numeric:lining-nums;color:var(--soft)}
 .book-strip{display:flex;gap:10px;margin:0 -22px;padding:6px 22px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
@@ -175,6 +214,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .st{display:flex;gap:1px}
 .st .off{opacity:.2}
 .daily{position:relative;display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin-top:14px;padding:18px 0;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.daily.mode{margin-top:0;border-top:0}
 .daily-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
 .daily-k{font:500 11px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
 .daily-t{font:italic 500 28px/1 var(--display)}
@@ -276,6 +316,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
       <button id="coverMain" class="cta" type="button"></button>
       <button id="coverAlt" class="cta alt" type="button"></button>
       <button id="coverDaily" class="cta line" type="button"></button>
+      <div id="coverModes" class="cover-modes" hidden><button id="coverRush" type="button"><span>Rush</span><small>3 min</small></button><button id="coverZen" type="button"><span>Zen</span><small>no end</small></button></div>
     </div>
     <p class="cover-foot"><span id="coverRank"></span><button id="coverMap" type="button">Contents</button></p>
   </div>
@@ -529,12 +570,24 @@ const CHAPTERS = [
   { name: 'Both Ways', theme: 'forest', mech: 'twoway', sub: 'Two-headed arrows leave by either end' },
   { name: 'Night Pages', theme: 'night', mech: 'all', sub: 'Every rule at once, on bigger pages' },
   { name: 'Long Hand', theme: 'violet', mech: 'all', sub: 'Long tangles for patient hands' },
+  // from here on every chapter has its own idea, so the game does not start over with the same chapters
+  { name: 'Gold Rush', theme: 'kraft', mech: 'gold', sub: 'A gold arrow on every other page', kinds: ['clear', 'rescue', 'quick', 'rescue', 'clear', 'rescue', 'swing', 'rescue', 'clear', 'rescue'] },
+  { name: 'Pendulum', theme: 'blueprint', mech: 'swing', sub: 'Swinging slashes on page after page', kinds: ['swing', 'clear', 'swing', 'rescue', 'clear', 'swing', 'quick', 'swing', 'swing', 'clear'] },
+  { name: 'Thin Ice', theme: 'chalk', mech: 'all', rule: 'onelife', sub: 'One mistake and the page starts again' },
+  { name: 'Clockwork', theme: 'sepia', mech: 'clock', sub: 'Countdowns on every page, tighter than before', kinds: ['clear', 'clear', 'quick', 'rescue', 'clear', 'clear', 'quick', 'clear', 'swing', 'clear'] },
+  { name: 'Hall of Mirrors', theme: 'teal', mech: 'mirrors', sub: 'More slashes than you can count, some of them swinging', kinds: ['clear', 'swing', 'quick', 'rescue', 'clear', 'swing', 'clear', 'swing', 'rescue', 'clear'] },
+  { name: 'Knots', theme: 'violet', mech: 'knots', sub: 'Lines woven over and under, and over again' },
+  { name: 'Without a Net', theme: 'oxblood', mech: 'all', rule: 'nohint', sub: 'No hints in this chapter. You are on your own' },
+  { name: 'Grand Hand', theme: 'night', mech: 'grand', sub: 'The biggest pages in the book, every rule' },
 ];
 const ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
+/* Past the last chapter the book goes round again from the second, harder: every rule, plus that chapter's own idea. */
 function chapterInfo(c) {
-  const base = CHAPTERS[c % CHAPTERS.length], lap = Math.floor(c / CHAPTERS.length);
+  const n = CHAPTERS.length, lap = c < n ? 0 : 1 + Math.floor((c - n) / (n - 1)), base = c < n ? CHAPTERS[c] : CHAPTERS[1 + ((c - n) % (n - 1))];
   return { index: c, first: c * 10 + 1, theme: base.theme, name: base.name + (lap < ROMAN.length ? ROMAN[lap] : ' ' + (lap + 1)),
-           mech: lap ? 'all' : base.mech, sub: lap ? 'Every rule at once, on bigger pages' : base.sub };
+           mech: lap && (base.mech === 'cross' || base.mech === 'gates' || base.mech === 'twoway' || base.mech === 'timers' || base.mech === '') ? 'all' : base.mech,
+           rule: base.rule || '', kinds: base.kinds || null, lap,
+           sub: lap ? base.sub.replace(/\.$/, '') + '. Every rule at once' : base.sub };
 }
 
 function sizeFor(shape, w, h) {
@@ -563,13 +616,14 @@ const picLevel = k => (k === 0 ? 10 : Math.ceil(k / 2) * 10 + (k % 2 ? 5 : 10));
 
 function levelSpec(level) {
   const r = rngFrom(level * 7919 + 13);
-  const c = Math.floor((level - 1) / 10), i = (level - 1) % 10, boss = i === 9;
-  let kind = c === 0 ? FIRST_KINDS[i] : PAGE_KINDS[i];
+  const c = Math.floor((level - 1) / 10), i = (level - 1) % 10, boss = i === 9, ch = chapterInfo(c), mech = ch.mech;
+  let kind = c === 0 ? FIRST_KINDS[i] : (ch.kinds || PAGE_KINDS)[i];
   if (kind === 'swing' && level < swingsFrom) kind = 'clear';
   let w, h;
   if (c === 0) { [w, h] = FIRST[kind === 'quick' ? i - 2 : i]; }
   else {
     w = Math.min(15, Math.round(9.6 + 0.9 * Math.min(c, 7) + i * 0.22)) + (boss || c % 8 === 6 ? 1 : 0);       // never more columns than read well at phone width
+    if (c >= 8 && kind === 'clear') w = [10, 12, 14, 12, 15, 13, 11, 14, 16, 15][i] + (mech === 'grand' ? 2 : 0);      // a wave of sizes, not a plateau
     if (kind === 'quick') w = Math.min(9, 7 + Math.floor(c / 3));
     else if (kind === 'swing') w = Math.max(9, w - 2);
     else if (i === 8) w = Math.min(16, w + 1);
@@ -578,7 +632,7 @@ function levelSpec(level) {
   let shape = 'panel';
   const pk = picIndex(c, i), pic = pk < 0 ? null : PICS[pk];       // picture pages: one to end the first chapter, then two a chapter
   if (pic) shape = pic.key;
-  else if (level >= 7 && kind === 'clear' && (i === 1 || i === 7 || (c === 0 && i === 6))) shape = SHAPE_CYCLE[(c * 2 + (i === 7 ? 1 : 0)) % SHAPE_CYCLE.length];
+  else if (level >= 7 && kind === 'clear' && (i === 1 || i === 7 || (c === 0 && i === 6) || (mech === 'knots' && i === 5))) shape = SHAPE_CYCLE[(c * 2 + (i === 7 ? 1 : i === 5 ? 3 : 0)) % SHAPE_CYCLE.length];
   [w, h] = sizeFor(shape, w, h);
   const tier = c >= 8 ? 7 : c, cells = w * h * SHAPE_INFO[shape].f;
   const spec = { w, h, shape, style: pic ? (pic.sym ? 'mirror' : c % 2 ? 'thread' : 'scatter') : c === 0 ? FIRST_STYLES[i] : STYLE_CYCLE[(i + c * 3) % 10],
@@ -591,6 +645,14 @@ function levelSpec(level) {
   else if (tier === 4) { spec.timers = 1 + Math.floor(i / 4); spec.gates = i % 2 ? (i > 5 ? 2 : 1) : 0; if (i % 3 === 0) spec.mirrors = Math.round(cells * 0.015); }
   else if (tier === 5) { spec.twoway = 0.14 + 0.01 * i; spec.timers = i > 4 ? 2 : 1; spec.gates = i % 2 ? 2 : 1; if (i % 3 === 1) spec.mirrors = Math.round(cells * 0.015); }
   else if (tier >= 6) { spec.gates = 2 + Math.floor(r() * 3); spec.timers = 2 + Math.floor(r() * 3); spec.twoway = 0.1 + r() * 0.1; spec.mirrors = Math.round(cells * (0.008 + r() * 0.014)); spec.slack = tier > 6 ? 3 : 4; }
+  // each later chapter leans on its own idea
+  if (mech === 'gold' || mech === 'swing') spec.timers = 0;
+  if (mech === 'swing') { spec.gates = Math.max(spec.gates, 1); spec.twoway = 0.12; }
+  if (mech === 'clock') { spec.timers = 3 + Math.floor(r() * 3); spec.slack = 2; spec.twoway = 0.18; spec.gates = 1; spec.mirrors = Math.round(cells * 0.01); }
+  if (mech === 'mirrors') { spec.mirrors = clampN(Math.round(cells * 0.065), 6, 16); spec.cross = 0.08; spec.timers = Math.min(spec.timers, 1); spec.gates = Math.min(spec.gates, 1); if (kind === 'clear' && !pic) spec.style = i % 2 ? 'turn' : 'mirror'; }
+  if (mech === 'knots') { spec.cross = 0.5; spec.timers = Math.min(spec.timers, 1); if (kind === 'clear' && !pic) spec.style = i % 3 === 2 ? 'trunks' : 'weave'; }
+  if (ch.rule === 'onelife') { spec.timers = Math.min(spec.timers, 2); spec.slack = 4; }
+  if (mech === 'grand') spec.maxLen = 14;
   if (kind === 'rescue') {                                 // how deep the gold arrow is buried
     const lo = c === 0 ? 3 : Math.min(8, 4 + Math.floor(c / 2) + (i === 6 ? 1 : 0));
     spec.par = [lo, lo + (c === 0 ? (i < 6 ? 1 : 2) : 3)]; spec.timers = 0;
@@ -598,7 +660,7 @@ function levelSpec(level) {
   } else if (kind === 'swing') {                           // slashes that flip each time an arrow passes
     spec.timers = 0; spec.gates = Math.min(spec.gates, 1);
     spec.mirrors = Math.max(spec.mirrors, clampN(Math.round(cells * 0.035), 4, 9));
-    spec.swings = level < 30 ? 1 : clampN(2 + (i === 8 && c >= 4 ? 1 : 0), 1, 3);
+    spec.swings = level < 30 ? 1 : clampN(2 + ((i === 8 && c >= 4) || mech === 'swing' || mech === 'mirrors' ? 1 : 0), 1, 3);
     if (spec.style === 'mirror' || spec.style === 'turn' || spec.style === 'spiral') spec.style = 'scatter';
   } else if (kind === 'quick') { spec.timers = Math.min(spec.timers, 1); spec.gates = Math.min(spec.gates, 1); spec.free = Math.max(spec.free || 0, 0.2); }
   return withStyle(spec);
@@ -1593,6 +1655,26 @@ function generateLevel(spec) {
   const G = generateBase(Object.assign({}, spec, { kind: 'clear' })); G.kind = 'clear';     // never seen in the tests; a plain page rather than nothing
   return G;
 }
+/* Rush: small pages, a little bigger as you go, now and then a gold arrow; only rules already met, and no countdowns
+   (the clock is pressure enough). Zen: roomy, calm pages with no countdowns. */
+function rushSpec(k, seed, tier) {
+  const r = rngFrom(seed + k * 7907), w = Math.min(9, 6 + Math.floor(k / 3)), h = Math.round(w * 1.42), kind = k % 4 === 3 ? 'rescue' : 'clear';
+  const style = ['scatter', 'thread', 'trunks', 'weave', 'spiral', 'scatter'][Math.floor(r() * 6)];
+  const sp = withStyle({ w, h, shape: 'panel', style, maxLen: 8, minLen: 3, free: 0.25, cross: tier >= 1 ? 0.15 : 0, mirrors: tier >= 2 && r() < 0.5 ? 3 : 0,
+                         gates: tier >= 3 && r() < 0.5 ? 1 : 0, timers: 0, twoway: tier >= 5 ? 0.12 : 0, slack: 4, seed: seed + k * 31337 });
+  sp.kind = kind; if (kind === 'rescue') { sp.par = [3, 5]; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
+  return sp;
+}
+function zenSpec(k, seed, tier) {
+  const r = rngFrom(seed + k * 4421), w = 9 + Math.floor(r() * 5);
+  let shape = 'panel';
+  if (r() < 0.4) shape = SHAPE_CYCLE[Math.floor(r() * SHAPE_CYCLE.length)];
+  const [sw, sh] = sizeFor(shape, w, Math.round(w * 1.42));
+  const sp = withStyle({ w: sw, h: sh, shape, style: STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)], maxLen: 10, minLen: 4, free: 0.2, cross: tier >= 1 ? 0.2 : 0,
+                         mirrors: tier >= 2 ? Math.round(sw * sh * 0.02) : 0, gates: tier >= 3 ? 1 : 0, timers: 0, twoway: tier >= 5 ? 0.12 : 0, slack: 4, seed: seed + k * 7717 });
+  sp.kind = 'clear';
+  return sp;
+}
 /* ================= end core ================= */
 /* ================= paper blocks: arrows inked round the surface of a box ================= */
 /* Six directions in space; d ^ 1 is the opposite of d. A cell is one unit square of the surface. Stepping off the
@@ -2100,6 +2182,30 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TAU = Math.PI * 2, INTRO = 420, LW = 0.15;
 let lwNow = LW;                                       // the pen for this page: never a hairline on a big grid, never a club on a small one
+/* ---------- pens: each rank comes with a pen of its own. A pen changes how the ink goes down, never the puzzle ---------- */
+const PENS = [
+  { id: 'drawing', name: 'Drawing pen', what: 'The pen the book was drawn with' },
+  { id: 'ball', name: 'Ballpoint', what: 'A finer line, a blob where it starts' },
+  { id: 'liner', name: 'Fine liner', what: 'Thin and even, with open heads' },
+  { id: 'fountain', name: 'Fountain pen', what: 'A small nib: thin across, thicker down' },
+  { id: 'ruling', name: 'Ruling pen', what: 'Square corners, long sharp heads' },
+  { id: 'burin', name: 'Burin', what: 'Every line cut as a groove' },
+  { id: 'broad', name: 'Broad nib', what: 'A wide nib, held almost flat' },
+  { id: 'brush', name: 'Brush', what: 'Goes down fine, swells to the head' },
+];                                                    // PENS[i] comes with RANKS[i]
+const PEN_INK = {
+  drawing: { w: 1, r: 0.34, head: headDraft, dot: dotRound },
+  ball: { w: 0.72, r: 0.3, head: headSmall, dot: dotBlob },
+  liner: { w: 0.58, r: 0.24, head: headOpen, open: true, dot: dotRing, ring: 0.85 },
+  fountain: { w: 1, r: 0.34, head: headDraft, dot: dotPool, nib: [1.55, 0.7, -25] },
+  ruling: { w: 0.85, r: 0.015, head: headLong, dot: dotTick, ring: 1, cap: 'butt', join: 'miter' },
+  burin: { w: 1.55, r: 0.34, head: headDraft, dot: dotRingL, ring: 0.42, groove: 0.36 },
+  broad: { w: 1, r: 0.3, head: headWedge, dot: null, nib: [2.6, 0.55, -12] },
+  brush: { w: 1.35, r: 0.42, head: headBrush, dot: null, taper: true },
+};
+let PEN = PEN_INK.drawing;
+function usePen(id) { PEN = PEN_INK[id] || PEN_INK.drawing; }
+const pensOpen = () => (typeof rankOf === 'function' ? rankOf(starsAll()).i : 0) + 1;
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const rgb = c => 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
 const blend = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -2266,24 +2372,70 @@ const cam = { s: 30, x: 0, y: 0, fit: 30, max: 56, anim: null };
 let VS = { S: 30, X: 0, Y: 0, dpr: 1 };
 let pressed = -1, hint = -1, hintFrom = 0, animUntil = 0, raf = 0, shakeAt = -1e9, shakeDir = 0, winAt = -1, frameNo = 0, marks = [];
 let pull = null, bestPull = 0, holdT = 0, lead = 0, turning = false, pressAt = 0;
-let hist = [], L_board = null;                                         // moves that can be taken back on pages where the order matters
+let hist = [], L_board = null;
+let rush = null, zen = null;                          // the two endless modes, while one is being played
+const endless = () => mode === 'rush' || mode === 'zen';                                         // moves that can be taken back on pages where the order matters
 const goldC = () => (theme.dark ? hex('#EBC15A') : hex('#B9861A'));      // the gold arrow's ink
 const playMs = () => banked + (playFrom ? performance.now() - playFrom : 0);
 const onBoard = A => A.state === 'idle' || A.state === 'bump';
 
 /* ---------- geometry ---------- */
-function stemInto(p, P) {
+function stemInto(p, P, rr) {
+  const R = rr === undefined ? 0.34 : rr;
   const n = P.length;
   p.moveTo(P[0].x, P[0].y);
   for (let i = 1; i < n - 1; i++) {
     const d1 = Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) * (i === 1 ? 1 : 0.5);
     const d2 = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y) * (i === n - 2 ? 1 : 0.5);
-    p.arcTo(P[i].x, P[i].y, P[i + 1].x, P[i + 1].y, Math.min(0.34, d1, d2));
+    p.arcTo(P[i].x, P[i].y, P[i + 1].x, P[i + 1].y, Math.min(R, d1, d2));
   }
   p.lineTo(P[n - 1].x, P[n - 1].y);
 }
+/* the arrowhead belongs to the pen in use */
+function headInto(p, x, y, ux, uy) { PEN.head(p, x, y, ux, uy); }
+function headSmall(p, x, y, ux, uy) {                // ballpoint: a small plain triangle
+  p.moveTo(x + ux * 0.4, y + uy * 0.4);
+  p.lineTo(x - ux * 0.04 - uy * 0.17, y - uy * 0.04 + ux * 0.17);
+  p.lineTo(x - ux * 0.04 + uy * 0.17, y - uy * 0.04 - ux * 0.17);
+  p.closePath();
+}
+function headOpen(p, x, y, ux, uy) {                 // fine liner: the line runs on into an open chevron
+  p.moveTo(x, y); p.lineTo(x + ux * 0.42, y + uy * 0.42);
+  p.moveTo(x + ux * 0.14 - uy * 0.2, y + uy * 0.14 + ux * 0.2);
+  p.lineTo(x + ux * 0.42, y + uy * 0.42);
+  p.lineTo(x + ux * 0.14 + uy * 0.2, y + uy * 0.14 - ux * 0.2);
+}
+function headLong(p, x, y, ux, uy) {                 // ruling pen: a long, narrow, drafted head
+  p.moveTo(x + ux * 0.56, y + uy * 0.56);
+  p.lineTo(x - ux * 0.16 - uy * 0.14, y - uy * 0.16 + ux * 0.14);
+  p.lineTo(x - ux * 0.1, y - uy * 0.1);
+  p.lineTo(x - ux * 0.16 + uy * 0.14, y - uy * 0.16 - ux * 0.14);
+  p.closePath();
+}
+function headWedge(p, x, y, ux, uy) {                // broad nib: a broad wedge, wide enough to sit on a thick down-stroke
+  p.moveTo(x + ux * 0.54, y + uy * 0.54);
+  p.lineTo(x - ux * 0.1 - uy * 0.26, y - uy * 0.1 + ux * 0.26);
+  p.lineTo(x + ux * 0.06, y + uy * 0.06);
+  p.lineTo(x - ux * 0.1 + uy * 0.26, y - uy * 0.1 - ux * 0.26);
+  p.closePath();
+}
+function headBrush(p, x, y, ux, uy) {                // brush: a full, soft-shouldered head
+  p.moveTo(x + ux * 0.5, y + uy * 0.5);
+  p.quadraticCurveTo(x + ux * 0.1 - uy * 0.26, y + uy * 0.1 + ux * 0.26, x - ux * 0.1 - uy * 0.25, y - uy * 0.1 + ux * 0.25);
+  p.lineTo(x + ux * 0.08, y + uy * 0.08);
+  p.lineTo(x - ux * 0.1 + uy * 0.25, y - uy * 0.1 - ux * 0.25);
+  p.quadraticCurveTo(x + ux * 0.1 + uy * 0.26, y + uy * 0.1 - ux * 0.26, x + ux * 0.5, y + uy * 0.5);
+  p.closePath();
+}
+/* where the pen touched down; (tx, ty) is the way the line sets off */
+function dotRound(p, x, y) { p.moveTo(x + 0.105, y); p.arc(x, y, 0.105, 0, TAU); }
+function dotBlob(p, x, y, tx, ty) { const m = Math.hypot(tx, ty) || 1; p.moveTo(x + 0.13, y); p.arc(x - (tx / m) * 0.02, y - (ty / m) * 0.02, 0.13, 0, TAU); }
+function dotRing(p, x, y) { p.moveTo(x + 0.12, y); p.arc(x, y, 0.12, 0, TAU); }
+function dotRingL(p, x, y) { p.moveTo(x + 0.15, y); p.arc(x, y, 0.15, 0, TAU); }
+function dotPool(p, x, y) { p.moveTo(x + 0.12, y); p.arc(x, y, 0.12, 0, TAU); }
+function dotTick(p, x, y, tx, ty) { const m = Math.hypot(tx, ty) || 1, ux = tx / m, uy = ty / m; p.moveTo(x - uy * 0.2, y + ux * 0.2); p.lineTo(x + uy * 0.2, y - ux * 0.2); }
 /* a drafted arrowhead: sharp tip, swept-back barbs, notched base */
-function headInto(p, x, y, ux, uy) {
+function headDraft(p, x, y, ux, uy) {
   p.moveTo(x + ux * 0.47, y + uy * 0.47);
   p.lineTo(x - ux * 0.07 - uy * 0.21, y - uy * 0.07 + ux * 0.21);
   p.lineTo(x + ux * 0.06, y + uy * 0.06);
@@ -2295,10 +2447,7 @@ function makeArrow(a, i, w, born, bridge) {
   const A = { i, cells: a.cells, dir: a.dir, two: !!a.two, dir2: a.dir2, timer: a.timer || 0, keyFor: -1, sym: -1,
     pts, rpts: a.two ? pts.slice().reverse() : null, k, mid: k >> 1, overs: null, fx: null, shown: -1, state: 'idle', end: 0, t: 0, D: 0, T: 0, reach: 0, T1: 0, T2: 0,
     born, redAt: -1e9, hitAt: -1e9, pulseAt: -1e9, tickAt: -1e9, lateAt: -1e9, stem: new Path2D(), heads: new Path2D(), dot: null, bb: null };
-  stemInto(A.stem, pts);
-  headInto(A.heads, h.x, h.y, DX[a.dir], DY[a.dir]);
-  if (A.two) headInto(A.heads, pts[0].x, pts[0].y, DX[a.dir2], DY[a.dir2]);
-  else { A.dot = new Path2D(); A.dot.arc(pts[0].x, pts[0].y, 0.105, 0, TAU); }      // where the pen touched down
+  shapeArrow(A);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (const q of pts) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
   A.bb = [x0 - 0.6, y0 - 0.6, x1 + 0.6, y1 + 0.6];
@@ -2307,6 +2456,15 @@ function makeArrow(a, i, w, born, bridge) {
     if (A.mid + r <= k && !bridge[a.cells[A.mid + r]]) { A.mid += r; break; }
   }
   return A;
+}
+/* the arrow's ink at rest: its line, its head(s), and the mark where the pen touched down */
+function shapeArrow(A) {
+  const pts = A.pts, k = A.k, h = pts[k];
+  A.stem = new Path2D(); A.heads = new Path2D(); A.dot = null; A.star = null; A.starDone = false; A.fx = null;
+  stemInto(A.stem, pts, PEN.r);
+  headInto(A.heads, h.x, h.y, DX[A.dir], DY[A.dir]);
+  if (A.two) headInto(A.heads, pts[0].x, pts[0].y, DX[A.dir2], DY[A.dir2]);
+  else if (PEN.dot) { const q = pts[1] || { x: pts[0].x - DX[A.dir], y: pts[0].y - DY[A.dir] }; A.dot = new Path2D(); PEN.dot(A.dot, pts[0].x, pts[0].y, q.x - pts[0].x, q.y - pts[0].y); }
 }
 /* Point at arc distance a along a track: a list of cell centres, then straight on in direction d past the last one. */
 function pointOn(P, n, d, a) {
@@ -2509,6 +2667,8 @@ function camTo(t, ms) {
 
 /* ---------- level lifecycle ---------- */
 function openLevel(kind, num, run) {
+  clearTimeout(streakT); $('streak').hidden = true; $('streak').classList.remove('mile', 'fade');
+  { const hb = $('hintBtn'); hb.disabled = false; hb.textContent = 'Hint'; $('hearts').classList.remove('one'); }
   if (kind === 'solid') return openSolid(num);
   if (S3) closeSolid3();
   S3 = null; save.last = 'flat';
@@ -2521,6 +2681,11 @@ function openLevel(kind, num, run) {
     spec = dailySpec(dateNum(t), save.daily.tier); themeKey = THEME_KEYS[dateNum(t) % THEME_KEYS.length]; runId = 'D' + t;
     $('tabK').textContent = 'Daily'; $('levelNum').textContent = new Date(t + 'T12:00:00').getDate();
     $('levelBtn').setAttribute('aria-label', 'Daily page for ' + dayLabel(t) + '. Open the contents.');
+  } else if (kind === 'rush' || kind === 'zen') {
+    const R = kind === 'rush' ? rush : zen;
+    spec = (kind === 'rush' ? rushSpec : zenSpec)(num, R.seed, R.tier); themeKey = R.themes[num % R.themes.length]; runId = (kind === 'rush' ? 'R' : 'Z') + R.seed + ':' + num;
+    $('tabK').textContent = kind === 'rush' ? 'Rush' : 'Zen'; $('levelNum').textContent = num + 1;
+    $('levelBtn').setAttribute('aria-label', (kind === 'rush' ? 'Rush' : 'Zen') + ', page ' + (num + 1) + '. Open the contents.');
   } else {
     current = num; save.level = num; if (num > save.best) save.best = num;
     spec = levelSpec(num); themeKey = chapterInfo(Math.floor((num - 1) / 10)).theme; runId = 'L' + num;
@@ -2544,8 +2709,10 @@ function openLevel(kind, num, run) {
   L_board = B;
   L = { w: G.w, h: G.h, shape: G.shape, style: G.style, mask: G.mask, order: G.order, bridge: G.bridge, mir: G.mir, over: new Uint8Array(G.w * G.h), bridges: [],
         mirrors: [], mirAt: new Map(), plate: plateFor(G.shape, G.w, G.h, G.mask),
-        kind: G.kind || 'clear', target: G.kind === 'rescue' ? G.target : -1, par: G.par || 0, plan: G.plan || null, swing: G.swing || null, taps: 0, undo: false };
+        kind: G.kind || 'clear', target: G.kind === 'rescue' ? G.target : -1, par: G.par || 0, plan: G.plan || null, swing: G.swing || null, taps: 0, undo: false,
+        rule: kind === 'level' ? chapterInfo(Math.floor((num - 1) / 10)).rule : '' };
   if (kind === 'daily') $('tabK').textContent = ({ rescue: 'Gold', swing: 'Swing' })[L.kind] || 'Daily';
+  if (kind === 'rush' && L.kind === 'rescue') $('tabK').textContent = 'Gold';
   for (let c = 0; c < G.mir.length; c++) {
     if (!G.mir[c]) continue;
     const m = { cell: c, x: (c % G.w) + 0.5, y: Math.floor(c / G.w) + 0.5, kind: G.mir[c], hitAt: -1e9, swing: !!(L.swing && L.swing[c]), from: G.mir[c], flipAt: -1e9 };
@@ -2566,7 +2733,10 @@ function openLevel(kind, num, run) {
   occ = makeOcc(L.w, L.h, arrows, gates, L.bridge);
   popAt = new Float64Array(L.w * L.h).fill(-1e9);
   hist = []; L.undo = !!L.swing || arrows.some(A => A.timer > 0);
-  total = left = arrows.length; hearts = 3; mistakes = 0; moves = 0; lateList = []; combo = 0; lastGo = 0;
+  const lives = L.rule === 'onelife' && save.hearts ? 1 : 3;                 // Thin Ice: one mistake starts the page again
+  total = left = arrows.length; hearts = lives; mistakes = 0; moves = 0; lateList = []; combo = 0; lastGo = 0;
+  $('hearts').classList.toggle('one', lives === 1);
+  if (L.rule === 'nohint') { $('hintBtn').disabled = true; $('hintBtn').textContent = 'No hints'; }
   over = false; hinted = false; banked = 0; playFrom = 0; hint = -1; winAt = -1; pressed = -1; marks = [];
   clearTimeout(holdT); if (pull) clearTimeout(pull.t); pull = null; bestPull = 0; $('pull').hidden = true;
 
@@ -2583,7 +2753,7 @@ function openLevel(kind, num, run) {
       A.timer = lateList.includes(A.i) ? 0 : A.timer - moves;
       if (A.timer < 0) A.timer = 0;
     }
-    mistakes = run.mistakes | 0; hearts = clamp(3 - mistakes, 1, 3); banked = +run.ms || 0;
+    mistakes = run.mistakes | 0; hearts = clamp(lives - mistakes, 1, lives); banked = +run.ms || 0;
     L.taps = run.taps | 0;
     if (L.swing && Array.isArray(run.sw)) for (const [c, k] of run.sw) {          // how each swing lay when the page was left
       if (!L.swing[c] || (k !== 1 && k !== 2)) continue;
@@ -2596,7 +2766,8 @@ function openLevel(kind, num, run) {
   persist();
   measure(); resetCamera(); hud(); syncUndo(); kick(INTRO + 600 + lead);
   queueIntros();
-  if (!introQueue.length) {
+  rushHud();
+  if (!introQueue.length && !endless()) {
     if (first) {}                                                     // the first pages carry their own tip
     else if (L.style === 'thread' && L.kind !== 'rescue' && (save.seen.n_pull | 0) < 3) {    // explain the first few, then let the board speak for itself
       save.seen.n_pull = (save.seen.n_pull | 0) + 1; persist();
@@ -2632,7 +2803,8 @@ function go(kind, num, run) {
   if (calm) { openLevel(kind, num, run); return; }
   turning = true;
   const leaf = $('turn');
-  const th = THEMES[kind === 'solid' ? (num ? solidSpec(num) : dailySolidSpec(dateNum(today()))).theme : kind === 'daily' ? THEME_KEYS[dateNum(today()) % THEME_KEYS.length] : chapterInfo(Math.floor((num - 1) / 10)).theme] || THEMES.black;
+  const R = kind === 'rush' ? rush : kind === 'zen' ? zen : null;
+  const th = THEMES[R ? R.themes[num % R.themes.length] : kind === 'solid' ? (num ? solidSpec(num) : dailySolidSpec(dateNum(today()))).theme : kind === 'daily' ? THEME_KEYS[dateNum(today()) % THEME_KEYS.length] : chapterInfo(Math.floor((num - 1) / 10)).theme] || THEMES.black;
   leaf.style.backgroundColor = th.paper;
   leaf.style.backgroundImage = grain && grain !== 'none' ? 'url(' + grain + ')' : 'none';
   leaf.className = ''; leaf.hidden = false;
@@ -2649,7 +2821,7 @@ function go(kind, num, run) {
 }
 
 function saveRun() {
-  if (S3) return;                                        // a block is short enough to start again
+  if (S3 || endless()) return;                                        // a block is short enough to start again
   const gone = [];
   arrows.forEach(A => { if (A.state === 'out' || A.state === 'gone') gone.push(A.i); });
   const run = { id: runId, sig: 'v10:' + L.kind + ':' + L.w + 'x' + L.h + ':' + total, gone, late: lateList, mistakes, ms: Math.round(playMs()), taps: L.taps };
@@ -2661,7 +2833,7 @@ function saveRun() {
 
 function hud(heartHit) {
   const box = $('hearts');
-  box.hidden = !save.hearts || !!(S3 && S3.big);
+  box.hidden = !save.hearts || !!(S3 && S3.big) || endless();
   box.setAttribute('aria-label', hearts + (hearts === 1 ? ' heart left' : ' hearts left'));
   [...box.children].forEach((el, i) => {
     el.classList.toggle('lost', i >= hearts);
@@ -2750,7 +2922,7 @@ function depart(A, end, ln, now) {
   }
   hist[hist.length - 1].flips = flips;
   combo = now - lastGo < 1500 ? combo + 1 : 0; lastGo = now;
-  sfx.go(combo); buzz(10);
+  sfx.go(combo); buzz(10); streakFx(combo + 1);
   if (A.keyFor >= 0) {
     const g = gates[A.keyFor];
     g.open = true; g.openAt = now + 140; occ.h[g.cell] = occ.v[g.cell] = -1; sfx.lift(0.14);
@@ -2813,7 +2985,7 @@ function stuckNow(fromHint) {
 }
 
 function bump(A, end, ln, now) {
-  mistakes++; combo = 0; lastGo = 0;
+  mistakes++; combo = 0; lastGo = 0; streakFx(0);
   setTrack(A, end, ln);
   A.reach = ln.clear + (ln.hit === 'gate' ? 0.3 : ln.hit === 'loop' ? 0.2 : 0.46);
   A.T1 = calm ? 1 : clamp(70 + A.reach * 30, 90, 300); A.T2 = calm ? 1 : 300;
@@ -2826,7 +2998,8 @@ function bump(A, end, ln, now) {
   sfx.thud(A.T1 / 1000);
   const my = epoch;
   let dead = false;
-  if (save.hearts) { hearts--; dead = hearts <= 0; }
+  if (save.hearts && !endless()) { hearts--; dead = hearts <= 0; }
+  if (mode === 'rush' && rush) { rush.left -= 5000; rush.miss++; rush.hitAt = performance.now(); rushHud(); const rc = $('rushClock'); rc.classList.remove('hit'); void rc.offsetWidth; rc.classList.add('hit'); }
   setTimeout(() => { if (my !== epoch) return; buzz(dead ? [30, 50, 70] : 28); hud(true); }, A.T1);
   if (ln.hit === 'gate') toastOnce('gate', 'That seal lifts when the arrow carrying the same mark leaves.');
   if (dead) lose(A.T1 + 560); else saveRun();
@@ -2889,6 +3062,7 @@ function lose(delay) {
 }
 
 function finish() {
+  if (endless()) return pageDone();
   over = true;
   const ms = playMs(), my = epoch, miss = mistakes, count = total, longest = bestPull;
   // a monument is judged by its size: a couple of slips in several hundred arrows is still a clean job
@@ -2945,7 +3119,11 @@ function finish() {
   }
   const gain = recordWin({ miss, count: resc ? L.taps : count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
   if (gain.best) noteText += ' A new best time.';
-  if (gain.rankUp) noteText += ' New rank: ' + gain.rankUp + '.';
+  if (gain.rankUp) {                                   // a new rank brings its pen, and the next page is drawn with it
+    const np = PENS[Math.min(PENS.length - 1, rankOf(starsAll()).i)];
+    noteText += ' New rank: ' + gain.rankUp + ', with a new pen: the ' + np.name.toLowerCase() + '.';
+    save.pen = np.id; usePen(np.id); persist();
+  }
   persist();
   winAt = performance.now() + (calm ? 0 : 240);
   const fin = !calm && mode === 'solid' && S3.fin ? (S3.big ? 2150 : S3.fin.kind === 'unfold' ? 1500 : 1450) : 0;       // the block has its moment before the card comes up
@@ -2954,6 +3132,7 @@ function finish() {
   setTimeout(() => {
     if (my !== epoch) return;
     $('winKicker').textContent = kicker;
+    $('winStars').hidden = false; $('againBtn').textContent = 'Play this one again';
     $('winTitle').textContent = resc ? (extra <= 0 ? 'Perfect rescue' : 'Freed') : miss === 0 ? 'Clean sheet' : 'All clear';
     $('winTime').textContent = clock(ms);
     $('winArrows').textContent = resc ? L.taps : count;
@@ -2976,6 +3155,141 @@ function finish() {
       wp.hidden = false; stampInto(wp, stampKey, true, theme.inkC); wp.classList.add('on'); thud(); buzz(18);
     }, calm ? 0 : 560 + stars * 230);
   }, calm ? 250 : fin || 1050);
+}
+
+/* ---------- a run of quick, clean moves is counted out at the top of the page; every fifth gets a swash ---------- */
+let streakT = 0;
+function streakFx(n) {
+  const box = $('streak');
+  clearTimeout(streakT);
+  if (n < 4) { if (!box.hidden) { box.classList.add('fade'); streakT = setTimeout(() => { box.hidden = true; }, 350); } return; }
+  $('streakN').textContent = n;
+  box.hidden = false; box.classList.remove('fade', 'pop');
+  const mile = n % 5 === 0;
+  if (mile) { box.classList.remove('mile'); void box.offsetWidth; box.classList.add('mile'); buzz([8, 40, 14]); }
+  else { void box.offsetWidth; box.classList.add('pop'); }
+  if (n === 5) box.classList.add('mile');
+  streakT = setTimeout(() => { box.classList.add('fade'); streakT = setTimeout(() => { box.hidden = true; box.classList.remove('mile'); }, 350); }, 1500);
+}
+
+/* ---------- the pen case, under Stamps: every rank's pen, the one in use marked ---------- */
+function buildPens(box) {
+  const sec = el('section', 'book pens'), head = el('div', 'book-h'), grid = el('div', 'pen-grid'), open = pensOpen();
+  head.appendChild(el('h2', '', 'Pens')); head.appendChild(el('p', 'book-n', open + ' of ' + PENS.length));
+  sec.appendChild(head);
+  PENS.forEach((pd, i) => {
+    const on = i < open, cur = save.pen === pd.id || (!save.pen && i === 0), b = el('button', 'pen' + (on ? '' : ' shut') + (cur ? ' cur' : ''));
+    b.type = 'button'; b.disabled = !on;
+    const cv = document.createElement('canvas'); cv.className = 'pen-pic'; cv.setAttribute('aria-hidden', 'true');
+    b.appendChild(cv);
+    b.appendChild(el('b', '', pd.name));
+    b.appendChild(el('span', '', on ? (cur ? 'In use' : pd.what) : RANKS[i][1] + ' rank · ' + RANKS[i][0] + ' stars'));
+    b.setAttribute('aria-label', pd.name + (on ? (cur ? ', in use' : ', ' + pd.what) : ', locked. Reach ' + RANKS[i][1] + ' at ' + RANKS[i][0] + ' stars.'));
+    if (cur) b.setAttribute('aria-pressed', 'true');
+    b.addEventListener('click', () => {
+      if (!on || save.pen === pd.id) return;
+      save.pen = pd.id; persist(); usePen(pd.id);
+      for (const A of arrows) if (A.state !== 'gone') shapeArrow(A);
+      [...grid.children].forEach((x, j) => { x.classList.toggle('cur', j === i); x.querySelector('span').textContent = j < open ? (j === i ? 'In use' : PENS[j].what) : x.querySelector('span').textContent; });
+      buzz(10); kick(300);
+    });
+    grid.appendChild(b);
+    requestAnimationFrame(() => penPic(cv, pd.id, on));
+  });
+  sec.appendChild(grid);
+  box.appendChild(sec);
+}
+/* a sample stroke in a given pen: one bent arrow and one straight, on the page's own paper */
+function penPic(cv, id, on) {
+  const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 3), w = r.width || 140, h = r.height || 54;
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  const c = cv.getContext('2d'), keep = PEN, keepT = theme, gw = 6, gh = 2, S = Math.min(w / (gw + 0.4), h / (gh + 0.5));
+  usePen(id); theme = THEMES.black;                    // the contents are always on light paper, whatever page is open
+  c.fillStyle = rgb(theme.boardC); rrect(c, 0, 0, cv.width, cv.height, 4 * d); c.fill();
+  const far = performance.now() + 1e7, cell = (x, y) => y * gw + x;
+  const mk = (cells, dir) => makeArrow({ cells: cells.map(q => cell(q[0], q[1])), dir, two: false, dir2: -1, timer: 0 }, 0, gw, -1e9, null);
+  const list = [mk([[0, 1], [0, 0], [1, 0], [2, 0], [3, 0]], 0), mk([[2, 1], [3, 1], [4, 1]], 0)];
+  c.setTransform(d * S, 0, 0, d * S, d * (w - gw * S) / 2, d * (h - gh * S) / 2);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const v = { S, X: 0, Y: 0, dpr: d };
+  const lw0 = lwNow; lwNow = clamp(LW * S, 3.3, 8.6) / S;
+  c.globalAlpha = on ? 1 : 0.32;
+  for (const A of list) { const fx = look(A, -2, far); fx.badge = false; paint(c, v, A, fx, far); }
+  c.globalAlpha = 1;
+  lwNow = lw0; PEN = keep; theme = keepT;
+}
+
+/* ---------- the endless modes ---------- */
+function shuffledThemes(seed) { const r = rngFrom(seed), k = THEME_KEYS.slice(); for (let i = k.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [k[i], k[j]] = [k[j], k[i]]; } return k; }
+const tierNow = () => Math.min(5, Math.floor((save.best - 1) / 10));
+function startRush() {
+  const seed = (Date.now() % 1000003) + 1;
+  rush = { seed, tier: tierNow(), k: 0, pages: 0, arrows: 0, miss: 0, left: 180000, last: performance.now(), done: false, hitAt: -1e9, themes: shuffledThemes(seed), t: 0 };
+  zen = null;
+  if (!save.rush || typeof save.rush !== 'object') save.rush = { best: 0, plays: 0 };
+  save.rush.plays++; persist();
+  go('rush', 0, null);
+  clearTimeout(rushT); rushT = setTimeout(rushTick, 400);
+}
+function startZen() {
+  const seed = (Date.now() % 1000003) + 7;
+  zen = { seed, tier: tierNow(), k: 0, pages: 0, themes: shuffledThemes(seed) };
+  rush = null;
+  go('zen', 0, null);
+}
+let rushT = 0;
+/* the clock runs only while a Rush page is on screen: it stops for the menu, the contents, a rule card or another app */
+function rushTick() {
+  if (!rush || rush.done) return;
+  if (mode !== 'rush') { rush = null; rushHud(); return; }
+  const now = performance.now(), paused = document.hidden || turning || !$('menuSheet').hidden || !$('introSheet').hidden || !$('map').hidden;
+  if (!paused) rush.left -= now - rush.last;
+  rush.last = now;
+  rushHud();
+  if (rush.left <= 0) { rushOver(); return; }
+  rushT = setTimeout(rushTick, 200);
+}
+function rushHud() {
+  const el2 = $('rushClock'), on = mode === 'rush' && !!rush;
+  el2.hidden = !on;
+  if (!on) return;
+  const t = Math.max(0, Math.ceil(rush.left / 1000));
+  el2.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  el2.classList.toggle('low', t <= 20);
+  if (performance.now() - rush.hitAt > 700) el2.classList.remove('hit');
+}
+/* a page of Rush or Zen is done: no card, straight on to the next */
+function pageDone() {
+  over = true;
+  const my = epoch, R = mode === 'rush' ? rush : zen;
+  if (pull) { clearTimeout(pull.t); pull = null; }
+  R.pages++;
+  if (mode === 'rush') rush.arrows += L.kind === 'rescue' ? L.taps : total;
+  winAt = performance.now(); sfx.star(Math.min(2, R.pages % 3)); buzz(14); kick(1000);
+  showToast(mode === 'rush' ? R.pages + (R.pages === 1 ? ' page' : ' pages') : 'Page ' + R.pages + ' done.', 1100);
+  setTimeout(() => {
+    if (my !== epoch || (mode === 'rush' && (!rush || rush.done))) return;
+    R.k++;
+    go(mode, R.k, null);
+  }, mode === 'rush' ? 380 : 950);
+}
+function rushOver() {
+  rush.done = true; over = true;
+  const my = epoch, best = save.rush.best | 0, got = rush.pages, isBest = got > best && got > 0;
+  if (isBest) save.rush.best = got;
+  persist();
+  sfx.win(); buzz([20, 60, 20]);
+  setTimeout(() => {
+    if (my !== epoch) return;
+    $('winKicker').textContent = 'Rush · three minutes';
+    $('winTitle').textContent = got + (got === 1 ? ' page' : ' pages');
+    $('winNote').textContent = isBest ? (best ? 'A new best. The old one was ' + best + '.' : 'Your first Rush. Beat it next time.') : 'Your best is ' + best + (best === 1 ? ' page.' : ' pages.');
+    $('winTime').textContent = '3:00'; $('winArrows').textContent = rush.arrows; $('winMiss').textContent = rush.miss;
+    $('winArrowsBox').querySelector('dt').textContent = 'Arrows'; $('winArrowsBox').hidden = false; $('winPullBox').hidden = true;
+    $('winStars').hidden = true; $('winPic').hidden = true; $('winEarn').hidden = true; $('winGoal').hidden = true;
+    $('nextLabel').textContent = 'Rush again'; $('againBtn').textContent = 'Back to the pages';
+    openSheet('winSheet');
+  }, calm ? 100 : 500);
 }
 
 /* ---------- drawing ---------- */
@@ -3055,14 +3369,14 @@ function look(A, idx, now) {
       const Q = [A.pts[0]], a1 = k * p;
       for (let i = 1; i < a1; i++) Q.push(A.pts[i]);
       Q.push(pointOn(A.pts, k, A.dir, a1));
-      hi = new Path2D(); stemInto(hi, Q);
+      hi = new Path2D(); stemInto(hi, Q, PEN.r);
     } else if (p < 1) glow = 0;
   }
   const pulse = now - A.pulseAt;
   if (pulse >= 0 && pulse < 900) glow = Math.max(glow, Math.sin((Math.PI * pulse) / 900));
   if (idx === pressed) lw *= 1.4;
 
-  let stem = A.stem, heads = A.heads, dot = A.dot, bx = A.pts[A.mid].x, by = A.pts[A.mid].y;
+  let stem = A.stem, heads = A.heads, dot = A.dot, bx = A.pts[A.mid].x, by = A.pts[A.mid].y, len = A.k, Qv = A.pts;
   if (gold && !A.two) { dot = A.star || (A.star = new Path2D()); if (!A.starDone) { starInto(dot, A.pts[0].x, A.pts[0].y, 0.27); A.starDone = true; } }
   if (off > 0 || grow < 1 || moving) {
     const a0 = off, a1 = off + k * grow;
@@ -3072,18 +3386,19 @@ function look(A, idx, now) {
     Q.push(pointOn(P, n, d, a1));
     const m = Q.length;
     stem = new Path2D(); heads = new Path2D(); dot = null;
-    stemInto(stem, Q);
+    stemInto(stem, Q, PEN.r); len = a1 - a0; Qv = Q;
     const [ux, uy] = headingAt(P, n, d, a1);
     headInto(heads, Q[m - 1].x, Q[m - 1].y, ux, uy);
     if (A.two) {
       const [bx2, by2] = headingAt(P, n, d, a0);
       headInto(heads, Q[0].x, Q[0].y, -bx2, -by2);
-    } else { dot = new Path2D(); if (gold) starInto(dot, Q[0].x, Q[0].y, 0.27); else dot.arc(Q[0].x, Q[0].y, 0.105, 0, TAU); }
+    } else if (gold) { dot = new Path2D(); starInto(dot, Q[0].x, Q[0].y, 0.27); }
+    else if (PEN.dot) { const [tx, ty] = headingAt(P, n, d, a0); dot = new Path2D(); PEN.dot(dot, Q[0].x, Q[0].y, tx, ty); }
     const bp = pointOn(P, n, d, off + (moving && A.end ? k - A.mid : A.mid));
     bx = bp.x; by = bp.y;
   }
   const fx = A.fx || (A.fx = {});
-  fx.stem = stem; fx.heads = heads; fx.dot = dot; fx.hi = hi; fx.col = rgb(col); fx.lw = lw; fx.glow = glow; fx.bx = bx; fx.by = by; fx.badge = grow === 1; fx.gold = gold;
+  fx.stem = stem; fx.heads = heads; fx.dot = dot; fx.hi = hi; fx.col = rgb(col); fx.lw = lw; fx.glow = glow; fx.bx = bx; fx.by = by; fx.badge = grow === 1; fx.gold = gold; fx.len = len; fx.two = A.two; fx.star = gold && !A.two; fx.Q = Qv;
   return fx;
 }
 function paint(c, v, A, fx, now) {
@@ -3094,17 +3409,71 @@ function paint(c, v, A, fx, now) {
     c.globalAlpha = theme.dark ? 0.3 : 0.24; c.strokeStyle = rgb(goldC()); c.lineWidth = Math.max(fx.lw * 3.4, 0.5); c.stroke(fx.stem); c.globalAlpha = 1;
   }
   c.strokeStyle = c.fillStyle = fx.col;
-  c.lineWidth = fx.lw; c.stroke(fx.stem);
-  c.lineWidth = 0.035; c.fill(fx.heads); c.stroke(fx.heads);
-  if (fx.dot) c.fill(fx.dot);
+  const pn = PEN, lw = fx.lw * pn.w;
+  if (pn.cap) { c.lineCap = pn.cap; c.lineJoin = pn.join; }
+  if (pn.nib && nibOK) {                              // a nib: the line is stroked through an oval pen held at a slant, thick down and thin across
+    if (!pn.M) { pn.M = new DOMMatrix().rotateSelf(pn.nib[2]).scaleSelf(pn.nib[0], pn.nib[1]); pn.I = pn.M.inverse(); }
+    if (fx.nSrc !== fx.stem) { fx.nP = new Path2D(); fx.nP.addPath(fx.stem, pn.I); fx.nSrc = fx.stem; }
+    c.save(); c.transform(pn.M.a, pn.M.b, pn.M.c, pn.M.d, 0, 0); c.lineWidth = lw; c.stroke(fx.nP); c.restore();
+  } else if (pn.taper) {                               // a brush: it goes down fine and swells towards the head
+    if (fx.bSrc !== fx.stem || fx.bLw !== lw) { fx.bP = brushPath(fx.Q, pn.r, lw, fx.two); fx.bSrc = fx.stem; fx.bLw = lw; }
+    c.fill(fx.bP);
+  } else { c.lineWidth = lw; c.stroke(fx.stem); }
+  if (pn.groove) { c.strokeStyle = rgb(theme.boardC); c.lineWidth = lw * pn.groove; c.stroke(fx.stem); c.strokeStyle = fx.col; }
+  if (pn.open) { c.lineWidth = lw; c.stroke(fx.heads); }
+  else { c.lineWidth = 0.035; c.fill(fx.heads); c.stroke(fx.heads); }
+  if (fx.dot) { if (pn.ring && !fx.star) { c.lineWidth = lw * pn.ring; c.stroke(fx.dot); } else c.fill(fx.dot); }
+  if (pn.cap) { c.lineCap = 'round'; c.lineJoin = 'round'; }
   if (fx.badge) drawBadges(c, v, A, fx.bx, fx.by, now);
+}
+/* how wide the pen's line can get, so a crossing cuts a wide enough gap under it */
+const penSpan = lw => lw * PEN.w * (PEN.nib ? Math.max(PEN.nib[0], PEN.nib[1]) : 1);
+const nibOK = typeof DOMMatrix === 'function' && typeof Path2D === 'function' && !!Path2D.prototype.addPath;
+/* A brush stroke as a filled outline: the centre line follows the same rounded corners as the pen line, and the width
+   swells from a fine start to full near the head (or to the middle, on a two-way arrow). */
+function brushPath(Q, R, lw, two) {
+  const pts = [], n = Q.length;
+  const push = (x, y) => {
+    const l = pts[pts.length - 1];
+    if (l) { const d = Math.hypot(x - l.x, y - l.y); if (d < 1e-4) return; const k = Math.floor(d / 0.4); for (let i = 1; i <= k; i++) { const t = i / (k + 1); pts.push({ x: l.x + (x - l.x) * t, y: l.y + (y - l.y) * t }); } }
+    pts.push({ x, y });
+  };
+  push(Q[0].x, Q[0].y);
+  for (let i = 1; i < n - 1; i++) {
+    const a = Q[i - 1], b = Q[i], e = Q[i + 1], l1 = Math.hypot(b.x - a.x, b.y - a.y), l2 = Math.hypot(e.x - b.x, e.y - b.y);
+    if (l1 < 1e-6 || l2 < 1e-6) continue;
+    const u1x = (b.x - a.x) / l1, u1y = (b.y - a.y) / l1, u2x = (e.x - b.x) / l2, u2y = (e.y - b.y) / l2;
+    if (Math.abs(u1x * u2y - u1y * u2x) < 1e-6) { push(b.x, b.y); continue; }
+    const rho = Math.min(R, l1 * (i === 1 ? 1 : 0.5), l2 * (i === n - 2 ? 1 : 0.5));
+    const p1x = b.x - u1x * rho, p1y = b.y - u1y * rho, p2x = b.x + u2x * rho, p2y = b.y + u2y * rho;
+    push(p1x, p1y);
+    for (let k = 1; k < 6; k++) { const t = k / 6, w0 = (1 - t) * (1 - t), w1 = 2 * (1 - t) * t, w2 = t * t; pts.push({ x: w0 * p1x + w1 * b.x + w2 * p2x, y: w0 * p1y + w1 * b.y + w2 * p2y }); }
+    pts.push({ x: p2x, y: p2y });
+  }
+  push(Q[n - 1].x, Q[n - 1].y);
+  const m = pts.length, S = [0];
+  for (let i = 1; i < m; i++) S.push(S[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const T = S[m - 1] || 1, Lp = [], Rp = [];
+  const wAt = t => { const u = two ? 1 - Math.abs(2 * t - 1) : Math.min(1, t / 0.82), e = 1 - (1 - u) * (1 - u); return lw * (two ? 0.55 + 0.45 * e : 0.34 + 0.66 * e); };
+  for (let i = 0; i < m; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(m - 1, i + 1)], tl = Math.hypot(b.x - a.x, b.y - a.y) || 1, tx = (b.x - a.x) / tl, ty = (b.y - a.y) / tl, h = wAt(S[i] / T) / 2;
+    Lp.push(pts[i].x - ty * h, pts[i].y + tx * h); Rp.push(pts[i].x + ty * h, pts[i].y - tx * h);
+  }
+  const p = new Path2D();
+  p.moveTo(Lp[0], Lp[1]);
+  for (let i = 1; i < m; i++) p.lineTo(Lp[2 * i], Lp[2 * i + 1]);
+  for (let i = m - 1; i >= 0; i--) p.lineTo(Rp[2 * i], Rp[2 * i + 1]);
+  const t0x = pts[1] ? pts[1].x - pts[0].x : 1, t0y = pts[1] ? pts[1].y - pts[0].y : 0, aL = Math.atan2(t0x, -t0y);
+  p.arc(pts[0].x, pts[0].y, wAt(0) / 2, aL + Math.PI, aL, true);           // a round start, where the brush touched down
+  p.closePath();
+  return p;
 }
 /* Where two lines cross, the upper one is redrawn over a gap cut in the lower one, as in a knot diagram. */
 function crossOver(c, v, b, list, now) {
   if (!list.length) return;
   c.save(); c.beginPath(); c.rect(b.x - 0.5, b.y - 0.5, 1, 1); c.clip();
   c.strokeStyle = rgb(theme.boardC);
-  for (const A of list) { c.lineWidth = A.fx.lw + 0.32; c.stroke(A.fx.stem); }
+  for (const A of list) { c.lineWidth = penSpan(A.fx.lw) + 0.32; c.stroke(A.fx.stem); }
   for (const A of list) paint(c, v, A, A.fx, now);
   c.restore();
 }
@@ -3424,6 +3793,10 @@ const INTROS = {
   gates: { title: 'Seals', text: 'A red seal blocks its lane. It lifts when the arrow carrying the same mark leaves the page.' },
   timers: { title: 'Countdowns', text: 'A numbered arrow has to leave within that many moves. Every arrow you send off counts as one move. Miss it and you lose a heart.' },
   twoway: { title: 'Two-way arrows', text: 'An arrow with a head at each end can leave by either one. Tap near the head you want to lead.' },
+  onelife: { title: 'Thin ice', text: 'In this chapter one mistake starts the page again. Look before you tap: rest a finger on an arrow to see where it would go.' },
+  rush: { title: 'Rush', text: 'Three minutes. Clear as many pages as you can. A wrong tap costs five seconds, and the clock waits while a page turns.' },
+  zen: { title: 'Zen', text: 'No hearts, no stars, no clock. A new page comes when you finish one. Leave whenever you like from the contents.' },
+  nohint: { title: 'Without a net', text: 'No hints in this chapter. You have seen every rule by now; trust your eye.' },
   rescue: { title: 'The gold arrow', text: 'Get the gold arrow off the page. Send off only what stands in its way: the fewer moves you take, the more stars.' },
   swing: { title: 'Swinging slashes', text: 'A slash on a pin flips, / to \\, each time an arrow passes over it. Now the order matters: the wrong one can leave an arrow with no way out. Undo takes a move back.' },
 };
@@ -3436,7 +3809,11 @@ function queueIntros() {
   if (arrows.some(A => A.timer > 0) && !save.seen.timers) introQueue.push('timers');
   if (arrows.some(A => A.two) && !save.seen.twoway) introQueue.push('twoway');
   if (L.kind === 'rescue' && !save.seen.rescue) introQueue.push('rescue');
+  if (L.rule === 'onelife' && save.hearts && !save.seen.onelife) introQueue.push('onelife');
+  if (L.rule === 'nohint' && !save.seen.nohint) introQueue.push('nohint');
   if (L.swing && !save.seen.swing) introQueue.push('swing');
+  if (mode === 'rush' && !save.seen.rush) introQueue.unshift('rush');
+  if (mode === 'zen' && !save.seen.zen) introQueue.unshift('zen');
   const my = epoch;
   if (introQueue.length) setTimeout(() => { if (my === epoch) nextIntro(); }, calm ? 50 : 700);
 }
@@ -3469,6 +3846,8 @@ function drawIntroArt(key) {
     g = { x: 4.5, y: 1.5, sym: 0, open: false, openAt: 0, hitAt: -1e9 };
   } else if (key === 'timers') {
     list = [mk([[0, 1], [1, 1], [2, 1], [3, 1]], 0, { timer: 3 }), mk([[5, 2], [5, 1], [5, 0]], 3)];
+  } else if (key === 'onelife' || key === 'nohint' || key === 'rush' || key === 'zen') {
+    list = [mk([[0, 1], [1, 1], [2, 1], [3, 1], [3, 2]], 1), mk([[6, 2], [5, 2], [5, 1], [5, 0]], 3)];
   } else if (key === 'rescue') {
     list = [mk([[0, 1], [1, 1], [2, 1], [3, 1]], 0, { gold: true }), mk([[5, 2], [5, 1], [5, 0]], 3), mk([[6, 0], [6, 1], [6, 2]], 1)];
   } else if (key === 'swing') {
@@ -3513,7 +3892,7 @@ $('hintBtn').addEventListener('click', () => {
   else for (const i of L.order) if (arrows[i].state === 'idle') { a = i; break; }
   if (a < 0) return;
   const A = arrows[a];
-  if (laneOf(L.w, L.h, occ, A, 0).hit) {                      // should not happen; fall back to any open arrow
+  if (laneOf(L.w, L.h, occ, A, 0).hit && !(A.two && !laneOf(L.w, L.h, occ, A, 1).hit)) {   // should not happen; fall back to any open arrow
     a = arrows.findIndex(B => B.state === 'idle' && (!laneOf(L.w, L.h, occ, B, 0).hit || (B.two && !laneOf(L.w, L.h, occ, B, 1).hit)));
     if (a < 0) return;
   }
@@ -3534,10 +3913,11 @@ $('fitBtn').addEventListener('click', () => { if (S3) zoomAt3(0, 0, 1, false); e
 
 $('nextBtn').addEventListener('click', () => {
   closeSheet('winSheet');
+  if (mode === 'rush') { startRush(); return; }
   if (mode === 'solid') go('solid', !blockNo ? save.block : blockNo + 1 <= (save.blockBest | 0) ? blockNo + 1 : save.blockBest, null); else if (mode === 'daily') go('level', save.level, save.run); else go('level', current + 1, null);
 });
-const here = () => (mode === 'solid' ? blockNo : current);
-$('againBtn').addEventListener('click', () => { closeSheet('winSheet'); go(mode, here(), null); });
+const here = () => (mode === 'solid' ? blockNo : mode === 'rush' && rush ? rush.k : mode === 'zen' && zen ? zen.k : current);
+$('againBtn').addEventListener('click', () => { closeSheet('winSheet'); if (mode === 'rush') { rush = null; go('level', save.level, save.run); return; } go(mode, here(), null); });
 $('retryBtn').addEventListener('click', () => { closeSheet('loseSheet'); go(mode, here(), null); });
 $('relaxBtn').addEventListener('click', () => {
   save.hearts = false; $('optHearts').checked = false; over = false; hearts = 3;
@@ -3694,6 +4074,21 @@ function buildDailyBlock(box) {
   d.appendChild(dr);
   d.addEventListener('click', () => { closeMap(); if (mode === 'solid' && blockNo === 0 && !over) return; go('solid', 0, null); });
   box.appendChild(d);
+}
+/* Rush and Zen, below the two daily cards */
+function buildModes(box) {
+  const rb = (save.rush && save.rush.best) | 0;
+  const card = (k, t, sub, go2, cls) => {
+    const d = el('button', 'daily mode ' + cls); d.type = 'button';
+    const dl = el('span', 'daily-l');
+    dl.appendChild(el('span', 'daily-k', k)); dl.appendChild(el('span', 'daily-t', t)); dl.appendChild(el('span', 'daily-s', sub));
+    d.appendChild(dl);
+    const dr = el('span', 'daily-r'); dr.textContent = 'Play'; d.appendChild(dr);
+    d.addEventListener('click', () => { closeMap(); go2(); });
+    box.appendChild(d);
+  };
+  card('Rush · three minutes', rb ? 'Best: ' + rb + (rb === 1 ? ' page' : ' pages') : 'Against the clock', 'Small pages, one after another. A mistake costs five seconds.', () => startRush(), 'm-rush');
+  card('Zen · no end', 'Just the pages', 'No hearts, no stars, no clock. Pages keep coming until you stop.', () => startZen(), 'm-zen');
 }
 function buildStamps(box) {
   const s = save.st, sec = el('section', 'book stamps'), head = el('div', 'book-h'), grid = el('div', 'seals');
@@ -5154,7 +5549,9 @@ function buildMap(want) {
   });
   box.appendChild(d);
   buildDailyBlock(box);
+  buildModes(box);
   const blockCur = buildBlocks(panes.blocks);
+  buildPens(panes.you);
   buildStamps(panes.you);
   buildBook(panes.you);
   box = panes.pages;
@@ -5202,7 +5599,7 @@ function buildMap(want) {
     }
     box.appendChild(card);
   }
-  pickTab(want || (mode === 'solid' ? 'blocks' : mode === 'daily' ? 'daily' : 'pages'));
+  pickTab(want || (mode === 'solid' ? 'blocks' : mode === 'daily' || endless() ? 'daily' : 'pages'));
   return mapTab === 'blocks' ? blockCur : mapTab === 'pages' ? curNode : null;
 }
 function openMap(want) {
@@ -5260,6 +5657,11 @@ function showCover() {
   else set('coverAlt', 'Paper Blocks', blockName(save.block), () => go('solid', save.block, null));
   const done = save.daily.date === t && save.daily.stars > 0, sk = liveStreak();
   set('coverDaily', 'Today · ' + dayLabel(t), done ? 'Cleared' + (sk > 1 ? ' · ' + sk + ' days' : '') : sk > 1 ? sk + ' days in a row' : 'Play', () => { if (done) openMap('daily'); else go('daily', 0, save.dailyRun); });
+  const rb = (save.rush && save.rush.best) | 0;
+  $('coverModes').hidden = fresh;
+  $('coverRush').querySelector('small').textContent = rb ? 'best ' + rb : '3 min';
+  $('coverRush').onclick = () => { hideCover(); startRush(); };
+  $('coverZen').onclick = () => { hideCover(); startZen(); };
   const n = starsAll();
   $('coverRank').textContent = n ? rankOf(n).name + ' · ' + n + ' stars' : 'No ads. No timers on your attention.';
   $('coverMap').onclick = () => { hideCover(); openMap(); };
@@ -5285,6 +5687,8 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => kick
 function start(data) {
   loadSave(data);
   goalsInit();
+  if (PENS.findIndex(q => q.id === save.pen) >= pensOpen()) save.pen = 'drawing';
+  usePen(save.pen);
   $('optSound').checked = !!save.sound; $('optBuzz').checked = !!save.buzz; $('optHearts').checked = !!save.hearts;
   const redrawn = save.redrawn; delete save.redrawn;
   if (save.last === 'solid') openLevel('solid', save.block, null); else openLevel('level', save.level, save.run);
@@ -5303,6 +5707,11 @@ function start(data) {
     const played = Object.keys(save.blocks || {}).length > 0 || (save.blockBest | 0) > 1;
     save.seen.volNews = 1; persist();
     if (played) laterToast = 'New: the blocks are bound in volumes now, and each ends on a monument. The Pyramid is open: find it under the level number.';
+    if (laterToast && !save.news && !introQueue.length && $('introSheet').hidden && $('cover').hidden) { showToast(laterToast, 8000); laterToast = ''; }
+  }
+  if (!save.seen.s2News) {                               // stages 2 to 4: chapters with ideas of their own, Rush and Zen, pens
+    save.seen.s2News = 1; persist();
+    if ((save.best | 0) > 4) laterToast = 'New: Rush and Zen on the cover, eight new chapters, and a pen for every rank. Pick pens under Stamps in the contents.';
     if (laterToast && !save.news && !introQueue.length && $('introSheet').hidden && $('cover').hidden) { showToast(laterToast, 8000); laterToast = ''; }
   }
   if (save.news) {
