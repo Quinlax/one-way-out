@@ -363,7 +363,10 @@ function solidSpec(n) {
     return { n, vol: v, mono: true, name: m[4], shape: m[0], X: m[1], Y: m[2], Z: m[3], dense: true, tapes: 0, shells: null, gates: 0, twoway: 0, clocks: 0,
              minLen: 4, maxLen: 10, straight: 1.9, cross: 3.6, wrap: 1.6, theme, seed };
   }
-  const e = vol.blocks[k], f = e[4] || {}, dense = !!f.d, hard = v * 9 + k;
+  const e = vol.blocks[k], f = e[4] || {}, gold = k === 7, dense = !!f.d && !gold, hard = v * 9 + k;
+  // the eighth block of every volume has a gold arrow to free; it keeps its shape and tape, but none of the other rules
+  if (gold) return { n, vol: v, mono: false, name: '', gold: true, par: [4 + Math.min(3, v), 7 + Math.min(3, v)], shape: e[0], X: e[1], Y: e[2], Z: e[3], dense: false, tapes: f.t || 0, shells: null, gates: 0, twoway: 0, clocks: 0,
+                     minLen: 4, maxLen: clampN(6 + Math.floor(hard / 5), 6, 12), straight: 2.1, cross: 3.2, wrap: 1.6, theme, seed };
   return { n, vol: v, mono: false, name: '', shape: e[0], X: e[1], Y: e[2], Z: e[3], dense, tapes: f.t || 0, shells: f.s || null, gates: f.g || 0, twoway: f.w || 0, clocks: f.c || 0,
            minLen: hard < 2 || dense ? 3 : 4, maxLen: dense ? 6 : clampN(6 + Math.floor(hard / 5), 6, 12),              // a dense block has more, shorter arrows; never stubs
            straight: dense ? 1.7 : 2.1, cross: dense ? 4 : 3.2, wrap: 1.6, theme, seed };
@@ -467,6 +470,55 @@ function proves3(B, arrows, gates, order) {
   }
   return order.length === arrows.length;
 }
+/* A gold block: the fewest arrows that must leave so that arrow t can, and an order that works. Blocks have no
+   deflectors, so what stands in an arrow's way never changes. Exact for these sizes; null past `cap` steps. */
+function rescue3(B, arrows, t, cap) {
+  const occ = new Int16Array(B.N).fill(-1);
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  const blk = arrows.map((A, i) => { const ln = lane3(B, A.cells[A.cells.length - 1], A.dir), s = new Set(); if (!ln) return null; for (const c of ln) if (occ[c] >= 0 && occ[c] !== i) s.add(occ[c]); return s; });
+  let best = null, steps = 0;
+  const S = new Set([t]);
+  const order = () => {
+    const left = new Set(S), out = [];
+    while (left.size) {
+      let moved = false;
+      for (const a of left) { let ok = true; for (const x of blk[a]) if (left.has(x)) { ok = false; break; } if (ok) { out.push(a); left.delete(a); moved = true; } }
+      if (!moved) return null;
+    }
+    return out;
+  };
+  const go = todo => {
+    if (++steps > cap) return;
+    if (best && S.size >= best.par) return;
+    if (!todo.length) { const o = order(); if (o) best = { par: S.size, order: o }; return; }
+    const a = todo[todo.length - 1], rest = todo.slice(0, -1), b = blk[a];
+    if (!b) return;
+    const added = [];
+    for (const x of b) if (!S.has(x)) { S.add(x); added.push(x); }
+    go(rest.concat(added));
+    for (const x of added) S.delete(x);
+  };
+  go([t]);
+  return steps > cap && !best ? null : best && { par: best.par, order: best.order, blk };
+}
+/* pick the arrow to free: well buried (par within the band), and with arrows free to go that are no help to it */
+function pickGold3(B, arrows, lo, hi, rnd) {
+  const occ = new Int16Array(B.N).fill(-1), n = arrows.length;
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  let best = null;
+  for (let t = 0; t < n; t++) {
+    if (laneOf3(B, occ, arrows[t]).hit < 0) continue;
+    const p = rescue3(B, arrows, t, 3000);
+    if (!p || p.par < lo || p.par > hi || p.par > n * 0.5) continue;
+    const inPlan = new Set(p.order);
+    let first = 0;
+    for (let b = 0; b < n; b++) if (!inPlan.has(b) && laneOf3(B, occ, arrows[b]).hit < 0) first++;
+    if (first < 1) continue;
+    const score = -Math.abs(p.par - (lo + hi) / 2) + Math.min(arrows[t].cells.length, 9) * 0.35 + Math.min(first, 4) * 0.5 + rnd() * 0.6;      // a long gold arrow is easy to find and good to watch go
+    if (!best || score > best.score) best = { score, t, par: p.par, order: p.order, decoys: first };
+  }
+  return best;
+}
 function generateSolid(spec) {
   const B = makeSolid(spec.X, spec.Y, spec.Z, SHAPES3[spec.shape] || SHAPES3.box);
   const taped = spec.tapes ? tapeSolid(B, spec.tapes, rngFrom((spec.seed ^ 0x7a9e31) >>> 0)) : 0;
@@ -485,7 +537,14 @@ function generateSolid(spec) {
     }
     const fill = used / B.N, n = g.arrows.length, stubs = g.arrows.filter(A => A.cells.length <= 3).length;
     const score = fill * 60 + p.rounds * 2.2 - (p.first / n) * 70 + (wrapped / n) * 14 + Math.min(used / n, 9) * 3 - (stubs / n) * 40;
-    if (!best || score > best.score) best = { score, arrows: g.arrows, order: p.order, fill, rounds: p.rounds, first: p.first, wrapped };
+    const cand = { score, arrows: g.arrows, order: p.order, fill, rounds: p.rounds, first: p.first, wrapped };
+    if (spec.gold) {                                                      // a gold block takes the best try that has a fair arrow to free
+      const pick = pickGold3(B, g.arrows, spec.par[0], spec.par[1], rngFrom((spec.seed ^ (k * 0x2545)) >>> 0));
+      if (pick && (!best || !best.gold || score > best.score)) { cand.gold = pick; best = cand; }
+      else if (!best || (!best.gold && score > best.score)) best = cand;
+      continue;
+    }
+    if (!best || score > best.score) best = cand;
   }
   let gates = [], order = best.order;
   if (spec.gates || spec.twoway || spec.clocks) {
@@ -493,6 +552,8 @@ function generateSolid(spec) {
     if (proves3(B, best.arrows, D.gates, D.order)) { gates = D.gates; order = D.order; }
     else for (const A of best.arrows) { A.timer = 0; }                    // (never seen; if it ever were, the block goes out plain rather than unfair)
   }
-  return { box: B, taped, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
+  const out = { box: B, taped, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
+  if (best.gold) { out.target = best.gold.t; out.par = best.gold.par; out.plan = best.gold.order; out.decoys = best.gold.decoys; }
+  return out;
 }
 /* ================= end paper blocks ================= */

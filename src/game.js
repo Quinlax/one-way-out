@@ -196,6 +196,7 @@ let VS = { S: 30, X: 0, Y: 0, dpr: 1 };
 let pressed = -1, hint = -1, hintFrom = 0, animUntil = 0, raf = 0, shakeAt = -1e9, shakeDir = 0, winAt = -1, frameNo = 0, marks = [];
 let pull = null, bestPull = 0, holdT = 0, lead = 0, turning = false, pressAt = 0;
 let hist = [], L_board = null;
+const goldNow = () => (S3 ? S3.gold || null : L && L.kind === 'rescue' ? L : null);       // the gold arrow being freed, on a page or a block
 let rush = null, zen = null;                          // the two endless modes, while one is being played
 const endless = () => mode === 'rush' || mode === 'zen';                                         // moves that can be taken back on pages where the order matters
 const goldC = () => (theme.dark ? hex('#EBC15A') : hex('#B9861A'));      // the gold arrow's ink
@@ -663,12 +664,12 @@ function hud(heartHit) {
     el.classList.remove('hit');
     if (heartHit && i === hearts) { void el.getBoundingClientRect(); el.classList.add('hit'); }
   });
-  const cn = $('count'), was = cn.textContent, gold = !S3 && L && L.kind === 'rescue';
-  if (gold) { cn.textContent = L.taps; $('countOf').textContent = (L.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + L.par; }
+  const cn = $('count'), was = cn.textContent, gold = goldNow();
+  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = (gold.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + gold.par; }
   else { cn.textContent = total - left; $('countOf').textContent = 'of ' + total + ' cleared'; }
-  if (was !== cn.textContent && (gold ? L.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
-  $('fill').style.width = (gold ? Math.min(1, L.taps / L.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
-  $('fill').classList.toggle('over', !!gold && L.taps > L.par);
+  if (was !== cn.textContent && (gold ? gold.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
+  $('fill').style.width = (gold ? Math.min(1, gold.taps / gold.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
+  $('fill').classList.toggle('over', !!gold && gold.taps > gold.par);
 }
 
 /* ---------- rules ---------- */
@@ -889,9 +890,9 @@ function finish() {
   over = true;
   const ms = playMs(), my = epoch, miss = mistakes, count = total, longest = bestPull;
   // a monument is judged by its size: a couple of slips in several hundred arrows is still a clean job
-  const resc = !S3 && !!L && L.kind === 'rescue', extra = resc ? L.taps - L.par + miss : 0;          // a gold arrow is judged by how few moves it took
+  const G0 = goldNow(), resc = !!G0, extra = resc ? G0.taps - G0.par + miss : 0;          // a gold arrow is judged by how few moves it took
   const stars = S3 && S3.big ? (miss <= Math.max(2, count * 0.012) ? 3 : miss <= count * 0.04 ? 2 : 1) : resc ? (extra <= 0 ? 3 : extra <= 2 ? 2 : 1) : clamp(3 - miss, 1, 3);
-  const freed = !resc ? '' : (L.taps === L.par ? 'Freed in ' + L.par + ' moves, the fewest it can be done in.' : 'Freed in ' + L.taps + ' moves. It can be done in ' + L.par + '.') + (miss ? (miss === 1 ? ' One mistake.' : ' ' + miss + ' mistakes.') : '');
+  const freed = !resc ? '' : (G0.taps === G0.par ? 'Freed in ' + G0.par + ' moves, the fewest it can be done in.' : 'Freed in ' + G0.taps + ' moves. It can be done in ' + G0.par + '.') + (miss ? (miss === 1 ? ' One mistake.' : ' ' + miss + ' mistakes.') : '');
   syncUndo();
   let kicker, noteText, nextText, stampKey = '';
   if (pull) { clearTimeout(pull.t); pull = null; }
@@ -918,9 +919,9 @@ function finish() {
         save.block = n + 1; if (save.block > (save.blockBest | 0)) save.blockBest = save.block;
         if (n % 10 === 9 && save.blockBest < n + 2) save.blockBest = n + 2;       // the ninth block opens the monument and the next volume too: a monument is never in the way
       }      // a monument opened early does not unlock what follows
-      kicker = S3.big ? S3.name : (S3.dense ? 'Dense block ' : 'Block ') + n;
+      kicker = S3.big ? S3.name : (S3.gold ? 'Gold block ' : S3.dense ? 'Dense block ' : 'Block ') + n;
       if (S3.big && save.mruns) delete save.mruns[n];
-      noteText = miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.';
+      noteText = freed || (miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.');
       nextText = 'Next block';
     }
     if (!calm) finale3();                                 // it unfolds, or comes apart
@@ -940,7 +941,7 @@ function finish() {
       if (!save.pics[pic.key]) { save.pics[pic.key] = n; noteText = 'Stamped into your sketchbook: ' + pic.name + '.' + (n % 10 === 0 ? ' Next chapter: ' + chapterInfo(n / 10).name + '.' : ''); }
     }
   }
-  const gain = recordWin({ miss, count: resc ? L.taps : count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
+  const gain = recordWin({ miss, count: resc ? G0.taps : count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
   if (gain.best) noteText += ' A new best time.';
   if (gain.rankUp) {                                   // a new rank brings its pen, and the next page is drawn with it
     const np = PENS[Math.min(PENS.length - 1, rankOf(starsAll()).i)];
@@ -958,7 +959,7 @@ function finish() {
     $('winStars').hidden = false; $('againBtn').textContent = 'Play this one again';
     $('winTitle').textContent = resc ? (extra <= 0 ? 'Perfect rescue' : 'Freed') : miss === 0 ? 'Clean sheet' : 'All clear';
     $('winTime').textContent = clock(ms);
-    $('winArrows').textContent = resc ? L.taps : count;
+    $('winArrows').textContent = resc ? G0.taps : count;
     $('winArrowsBox').querySelector('dt').textContent = resc ? 'Moves' : 'Arrows';
     $('winMiss').textContent = miss;
     $('winNote').textContent = noteText;
@@ -1343,14 +1344,16 @@ function drawSwing(c, m, now) {
     else if (e < 260) { const q = e / 260, s2 = 1 - Math.pow(1 - q, 3) + Math.sin(q * Math.PI) * 0.12; a = at(m.from) + (at(m.kind) - at(m.from)) * s2; }
   }
   const r = 0.44, ux = Math.cos(a) * r, uy = Math.sin(a) * r, ink = rgb(theme.inkC), hit = now - m.hitAt, f = hit >= 0 && hit < 320 ? Math.sin((Math.PI * hit) / 320) : 0;
+  const px = cam && cam.s > 0 && !m.art ? 1 / cam.s : 0;              // on a big page, where a cell is small on screen, the bar and pin keep a readable size
   c.fillStyle = rgb(blend(theme.boardC, theme.inkC, theme.dark ? 0.1 : 0.06));               // a little disc of shade, so it reads as a thing on the page
   c.beginPath(); c.arc(m.x, m.y, 0.42, 0, TAU); c.fill();
-  c.strokeStyle = rgb(blend(theme.softC, theme.inkC, 0.25)); c.lineWidth = 0.04;              // the arc it swings through
+  c.strokeStyle = rgb(blend(theme.softC, theme.inkC, 0.25)); c.lineWidth = Math.max(0.04, 1.3 * px);              // the arc it swings through
   c.beginPath(); c.arc(m.x, m.y, 0.33, at(1) + Math.PI / 2 - 0.3, at(2) + Math.PI / 2 + 0.3, true); c.stroke();
-  c.strokeStyle = ink; c.lineWidth = 0.13 * (1 + 0.3 * f); c.lineCap = 'round';
+  c.strokeStyle = ink; c.lineWidth = Math.max(0.13, 3.4 * px) * (1 + 0.3 * f); c.lineCap = 'round';
   c.beginPath(); c.moveTo(m.x - ux, m.y - uy); c.lineTo(m.x + ux, m.y + uy); c.stroke();
-  c.fillStyle = rgb(theme.boardC); c.beginPath(); c.arc(m.x, m.y, 0.095, 0, TAU); c.fill();
-  c.strokeStyle = ink; c.lineWidth = 0.05; c.stroke();
+  const pr = Math.min(0.17, Math.max(0.095, 3 * px));
+  c.fillStyle = rgb(theme.boardC); c.beginPath(); c.arc(m.x, m.y, pr, 0, TAU); c.fill();
+  c.strokeStyle = ink; c.lineWidth = Math.max(0.05, 1.5 * px); c.stroke();
 }
 /* The puzzle sits on a slightly lighter area of the page, ruled off with one fine pen line. */
 function drawFrame(c, plate, S) {
@@ -1528,7 +1531,7 @@ canvas.addEventListener('pointerdown', e => {
     pressed = pk; pressAt = performance.now(); kick(pk >= 0 ? 420 : 60);
     clearTimeout(holdT);
     if (pk >= 0) holdT = setTimeout(() => {              // held, not tapped: pull the thread from here
-      if (!gest || gest.type !== 'tap' || gest.id !== id || over || (L && !S3 && L.kind === 'rescue') || !openArrows().includes(pk)) return;
+      if (!gest || gest.type !== 'tap' || gest.id !== id || over || goldNow() || !openArrows().includes(pk)) return;
       gest.type = 'pull'; pressed = -1; buzz(14); startPull(pk); kick(60);
     }, 340);
   } else if (ptrs.size === 2) {
@@ -1675,7 +1678,7 @@ function drawIntroArt(key) {
     list = [mk([[0, 1], [1, 1], [2, 1], [3, 1]], 0, { gold: true }), mk([[5, 2], [5, 1], [5, 0]], 3), mk([[6, 0], [6, 1], [6, 2]], 1)];
   } else if (key === 'swing') {
     list = [mk([[0, 2], [1, 2], [2, 2]], 0), mk([[6, 0], [6, 1], [6, 2]], 1)];
-    slash = { x: 4.5, y: 2.5, kind: 1, hitAt: -1e9, swing: true, from: 1, flipAt: -1e9 };
+    slash = { x: 4.5, y: 2.5, kind: 1, hitAt: -1e9, swing: true, from: 1, flipAt: -1e9, art: true };
   } else {
     list = [mk([[1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [5, 0]], 3, { two: true, dir2: 1 })];
   }
@@ -1925,11 +1928,11 @@ function buildBlocks(box) {
     if (!shut) {
       const grid = el('div', 'nodes');
       for (let k = 1; k <= 9; k++) {
-        const n = v * 10 + k, b = el('button', 'node'), open = n <= best, st = save.blocks[n] | 0;
+        const n = v * 10 + k, b = el('button', 'node' + (k === 8 ? ' k-rescue' : '')), open = n <= best, st = save.blocks[n] | 0;
         b.type = 'button';
         b.appendChild(el('b', '', n));
         b.appendChild(stars(st, 'st'));
-        b.setAttribute('aria-label', 'Paper block ' + n + (open ? ', ' + st + ' of 3 stars' : ', locked'));
+        b.setAttribute('aria-label', (k === 8 ? 'Gold block ' : 'Paper block ') + n + (open ? ', ' + st + ' of 3 stars' : ', locked'));
         if (!open) b.disabled = true;
         if (st > 0) b.classList.add('done');
         if (n === save.block) { b.classList.add('cur'); b.setAttribute('aria-current', 'true'); cur = b; }

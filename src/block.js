@@ -206,7 +206,7 @@ function openSolid(num) {
   const spec = daily ? dailySolidSpec(dateNum(today())) : solidSpec(num);
   if (!GL3) spec.shape = 'box';                         // the plain renderer can only do boxes
   setTheme(spec.theme);
-  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
+  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.gold && GL3 ? 'Gold block' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
   $('levelBtn').setAttribute('aria-label', (daily ? 'Daily block' : 'Paper block ' + num) + '. Open the contents.');
   const tip = $('tip');
   tip.textContent = num === 1 ? 'Drag to turn the block. Tap an arrow to slide it off the edge of its side.'
@@ -250,7 +250,12 @@ function openSolid(num) {
   $('gl').hidden = !GL3; $('net').hidden = false;
   document.documentElement.classList.add('solid');
   fit3(); syncFit(); hud(); kick(INTRO + 1500 + lead);
-  if (spec.mono) toastOnce('mono', 'A monument. Tap or pinch to zoom in, drag to turn it. Your place is kept if you leave.');
+  if (S3.gold) {                                          // a gold block comes to rest with its gold arrow in view
+    const Rt = S3.anim ? S3.anim.Rt : S3.R, V = nearestView3(Rt, v => { const q = spot3(S3.gold.target, v, true); return q && q.head; }) || nearestView3(Rt, v => !!spot3(S3.gold.target, v, true));
+    if (V && V !== Rt) { if (S3.anim) { S3.anim.Rt = V; S3.anim.R0 = S3.R = m3mul(rotY3(-1.25), V); } else S3.R = V.slice(); }
+  }
+  if (S3.gold) toastOnce('gold3', 'A gold block: free the gold arrow in as few moves as you can. Everything else can stay.');
+  else if (spec.mono) toastOnce('mono', 'A monument. Tap or pinch to zoom in, drag to turn it. Your place is kept if you leave.');
   else if (daily) {}
   else if (specs.length > 1 && !save.seen.t_shell) toastOnce('shell', 'There is another block inside this one. Clear the shell to get to it.');
   else if (G.gates.length && !save.seen.t_seal) toastOnce('seal', 'A red seal stops any arrow that would cross it. It lifts when the arrow carrying the same mark leaves.');
@@ -276,6 +281,8 @@ function stage3(k, now, from) {
   });
   S3.gates.forEach((g, gi) => { const K = S3.arrows[g.key]; K.keyFor = gi; K.sym = g.sym; });
   for (const A of S3.arrows) A.rest = way3(A, null, false);
+  S3.gold = G.target !== undefined && G.target >= 0 ? { target: G.target, par: G.par, plan: G.plan, taps: 0 } : null;      // a gold block: free that one arrow
+  if (S3.gold) S3.arrows[G.target].gold = true;
 }
 /* A shell is cleared: it comes apart, and what was inside is there. */
 function shellOut3() {
@@ -494,6 +501,7 @@ function tap3(i, x, y) {
   A.way = way3(A, ln.lane, true);
   A.laneLen = ln.lane.length;
   left--; moves++; T.rem--;
+  if (T.gold) T.gold.taps++;
   A.D = A.k + A.laneLen + 0.5 + FLY3;
   A.T = calm ? 1 : clamp(190 + A.D * 19, 260, 760);
   A.t = now; A.state = 'out';
@@ -519,7 +527,7 @@ function tap3(i, x, y) {
   drawNet3();
   if (T.big && left > 0) saveMono3();
   if (dead && left > 0) lose(700);
-  else if (left === 0) finish();
+  else if (left === 0 || (T.gold && i === T.gold.target)) finish();
   else if (T.rem === 0) shellOut3();
   kick(A.T + 700);
 }
@@ -535,11 +543,11 @@ function hint3() {
   if (over) return;
   audio();
   let a = -1;
-  for (const i of T.order) if (T.arrows[i].state === 'idle') { a = i; break; }
+  for (const i of T.gold ? T.gold.plan : T.order) if (T.arrows[i].state === 'idle') { a = i; break; }
   if (a < 0) return;
   if (exit3(T.arrows[a]) < 0) { a = open3()[0]; if (a === undefined) return; }
   const now = performance.now(), Rnow = T.anim && T.anim.Rt ? T.anim.Rt : T.R, zoomed = T.zoom > 1.05;
-  if (T.big || zoomed) {                                 // on a big block, one that is already in front of you if there is one
+  if ((T.big || zoomed) && !T.gold) {                   // on a big block, one that is already in front of you if there is one
     const mx = (view.x0 + view.x1) / 2, my = (view.y0 + view.y1) / 2;
     let best = -1, bd = 1e9;
     for (const i of open3()) { const q = spot3(i, Rnow); if (q && q.head) { const d = Math.hypot(q.x - mx, q.y - my); if (d < bd) { bd = d; best = i; } } }
@@ -596,7 +604,7 @@ function viewTo3(n) {                                    // bring one side to th
 /* ---------- how each arrow looks this frame ---------- */
 function look3(A, idx, now) {
   if (A.state === 'gone') { A.live = false; return null; }
-  let off = 0, grow = 1, lw = S3.lw * A.wk, col = theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
+  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
     if (e < 0) { A.live = true; return null; }
@@ -631,7 +639,7 @@ function look3(A, idx, now) {
   else geo = cut3(A.way || A.rest, off, off + A.k * grow, A.wk);
   if (!geo || alpha <= 0) return null;
   const fx = A.fx || (A.fx = {});
-  fx.A = A; fx.geo = geo; fx.col = stopped > 0 ? rgb(col) : theme.ink; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
+  fx.A = A; fx.geo = geo; fx.col = stopped > 0 || A.gold ? rgb(col) : theme.ink; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
   fx.fly = geo.head.fly;
   return fx;
 }
@@ -686,6 +694,7 @@ function inkSheet3(c, f, list, now, clip, part) {
   for (const g of list) for (const r of g.geo.runs) {
     if (r.fly || r.f !== f) continue;
     if (g.glow > 0) { c.globalAlpha = (0.55 + 0.35 * g.glow) * g.alpha; c.strokeStyle = HI_CSS; c.lineWidth = Math.max(0.42, T.lw * 3.6); c.stroke(r.path); }
+    if (g.gold) { c.globalAlpha = (theme.dark ? 0.3 : 0.24) * g.alpha; c.strokeStyle = rgb(goldC()); c.lineWidth = Math.max(g.lw * 3.4, 0.5); c.stroke(r.path); }
     c.globalAlpha = g.alpha; c.strokeStyle = g.col; c.lineWidth = g.lw; c.stroke(r.path);
   }
   if (clip) c.restore();
@@ -697,6 +706,7 @@ function inkSheet3(c, f, list, now, clip, part) {
     if (d.back) { c.lineWidth = 0.035 * T.hk; c.fill(d.back); c.stroke(d.back); }                 // two heads
     else if (A.keyFor >= 0) { const kr = 0.25 * Math.max(T.hk, 0.8); c.fillStyle = rgb(theme.boardC); drawSym(c, d.x, d.y, A.sym, kr * 1.3); c.fillStyle = rgb(RED); drawSym(c, d.x, d.y, A.sym, kr); }      // a key: its seal's mark, in the seal's red, with a little paper round it
     else if (A.timer > 0 || A.late) pips3(c, d.x, d.y, A, now);
+    else if (A.gold) { const st = new Path2D(); starInto(st, d.x, d.y, 0.27 * Math.max(T.hk, 0.8)); c.fill(st); }
     else c.fill(d.path);
   }
   if (T.pv) for (const r of T.pv.runs) {                  // the pressed arrow's way out, as a row of dots

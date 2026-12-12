@@ -2041,7 +2041,10 @@ function solidSpec(n) {
     return { n, vol: v, mono: true, name: m[4], shape: m[0], X: m[1], Y: m[2], Z: m[3], dense: true, tapes: 0, shells: null, gates: 0, twoway: 0, clocks: 0,
              minLen: 4, maxLen: 10, straight: 1.9, cross: 3.6, wrap: 1.6, theme, seed };
   }
-  const e = vol.blocks[k], f = e[4] || {}, dense = !!f.d, hard = v * 9 + k;
+  const e = vol.blocks[k], f = e[4] || {}, gold = k === 7, dense = !!f.d && !gold, hard = v * 9 + k;
+  // the eighth block of every volume has a gold arrow to free; it keeps its shape and tape, but none of the other rules
+  if (gold) return { n, vol: v, mono: false, name: '', gold: true, par: [4 + Math.min(3, v), 7 + Math.min(3, v)], shape: e[0], X: e[1], Y: e[2], Z: e[3], dense: false, tapes: f.t || 0, shells: null, gates: 0, twoway: 0, clocks: 0,
+                     minLen: 4, maxLen: clampN(6 + Math.floor(hard / 5), 6, 12), straight: 2.1, cross: 3.2, wrap: 1.6, theme, seed };
   return { n, vol: v, mono: false, name: '', shape: e[0], X: e[1], Y: e[2], Z: e[3], dense, tapes: f.t || 0, shells: f.s || null, gates: f.g || 0, twoway: f.w || 0, clocks: f.c || 0,
            minLen: hard < 2 || dense ? 3 : 4, maxLen: dense ? 6 : clampN(6 + Math.floor(hard / 5), 6, 12),              // a dense block has more, shorter arrows; never stubs
            straight: dense ? 1.7 : 2.1, cross: dense ? 4 : 3.2, wrap: 1.6, theme, seed };
@@ -2145,6 +2148,55 @@ function proves3(B, arrows, gates, order) {
   }
   return order.length === arrows.length;
 }
+/* A gold block: the fewest arrows that must leave so that arrow t can, and an order that works. Blocks have no
+   deflectors, so what stands in an arrow's way never changes. Exact for these sizes; null past `cap` steps. */
+function rescue3(B, arrows, t, cap) {
+  const occ = new Int16Array(B.N).fill(-1);
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  const blk = arrows.map((A, i) => { const ln = lane3(B, A.cells[A.cells.length - 1], A.dir), s = new Set(); if (!ln) return null; for (const c of ln) if (occ[c] >= 0 && occ[c] !== i) s.add(occ[c]); return s; });
+  let best = null, steps = 0;
+  const S = new Set([t]);
+  const order = () => {
+    const left = new Set(S), out = [];
+    while (left.size) {
+      let moved = false;
+      for (const a of left) { let ok = true; for (const x of blk[a]) if (left.has(x)) { ok = false; break; } if (ok) { out.push(a); left.delete(a); moved = true; } }
+      if (!moved) return null;
+    }
+    return out;
+  };
+  const go = todo => {
+    if (++steps > cap) return;
+    if (best && S.size >= best.par) return;
+    if (!todo.length) { const o = order(); if (o) best = { par: S.size, order: o }; return; }
+    const a = todo[todo.length - 1], rest = todo.slice(0, -1), b = blk[a];
+    if (!b) return;
+    const added = [];
+    for (const x of b) if (!S.has(x)) { S.add(x); added.push(x); }
+    go(rest.concat(added));
+    for (const x of added) S.delete(x);
+  };
+  go([t]);
+  return steps > cap && !best ? null : best && { par: best.par, order: best.order, blk };
+}
+/* pick the arrow to free: well buried (par within the band), and with arrows free to go that are no help to it */
+function pickGold3(B, arrows, lo, hi, rnd) {
+  const occ = new Int16Array(B.N).fill(-1), n = arrows.length;
+  arrows.forEach((A, i) => { for (const c of A.cells) occ[c] = i; });
+  let best = null;
+  for (let t = 0; t < n; t++) {
+    if (laneOf3(B, occ, arrows[t]).hit < 0) continue;
+    const p = rescue3(B, arrows, t, 3000);
+    if (!p || p.par < lo || p.par > hi || p.par > n * 0.5) continue;
+    const inPlan = new Set(p.order);
+    let first = 0;
+    for (let b = 0; b < n; b++) if (!inPlan.has(b) && laneOf3(B, occ, arrows[b]).hit < 0) first++;
+    if (first < 1) continue;
+    const score = -Math.abs(p.par - (lo + hi) / 2) + Math.min(arrows[t].cells.length, 9) * 0.35 + Math.min(first, 4) * 0.5 + rnd() * 0.6;      // a long gold arrow is easy to find and good to watch go
+    if (!best || score > best.score) best = { score, t, par: p.par, order: p.order, decoys: first };
+  }
+  return best;
+}
 function generateSolid(spec) {
   const B = makeSolid(spec.X, spec.Y, spec.Z, SHAPES3[spec.shape] || SHAPES3.box);
   const taped = spec.tapes ? tapeSolid(B, spec.tapes, rngFrom((spec.seed ^ 0x7a9e31) >>> 0)) : 0;
@@ -2163,7 +2215,14 @@ function generateSolid(spec) {
     }
     const fill = used / B.N, n = g.arrows.length, stubs = g.arrows.filter(A => A.cells.length <= 3).length;
     const score = fill * 60 + p.rounds * 2.2 - (p.first / n) * 70 + (wrapped / n) * 14 + Math.min(used / n, 9) * 3 - (stubs / n) * 40;
-    if (!best || score > best.score) best = { score, arrows: g.arrows, order: p.order, fill, rounds: p.rounds, first: p.first, wrapped };
+    const cand = { score, arrows: g.arrows, order: p.order, fill, rounds: p.rounds, first: p.first, wrapped };
+    if (spec.gold) {                                                      // a gold block takes the best try that has a fair arrow to free
+      const pick = pickGold3(B, g.arrows, spec.par[0], spec.par[1], rngFrom((spec.seed ^ (k * 0x2545)) >>> 0));
+      if (pick && (!best || !best.gold || score > best.score)) { cand.gold = pick; best = cand; }
+      else if (!best || (!best.gold && score > best.score)) best = cand;
+      continue;
+    }
+    if (!best || score > best.score) best = cand;
   }
   let gates = [], order = best.order;
   if (spec.gates || spec.twoway || spec.clocks) {
@@ -2171,7 +2230,9 @@ function generateSolid(spec) {
     if (proves3(B, best.arrows, D.gates, D.order)) { gates = D.gates; order = D.order; }
     else for (const A of best.arrows) { A.timer = 0; }                    // (never seen; if it ever were, the block goes out plain rather than unfair)
   }
-  return { box: B, taped, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
+  const out = { box: B, taped, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
+  if (best.gold) { out.target = best.gold.t; out.par = best.gold.par; out.plan = best.gold.order; out.decoys = best.gold.decoys; }
+  return out;
 }
 /* ================= end paper blocks ================= */
 
@@ -2373,6 +2434,7 @@ let VS = { S: 30, X: 0, Y: 0, dpr: 1 };
 let pressed = -1, hint = -1, hintFrom = 0, animUntil = 0, raf = 0, shakeAt = -1e9, shakeDir = 0, winAt = -1, frameNo = 0, marks = [];
 let pull = null, bestPull = 0, holdT = 0, lead = 0, turning = false, pressAt = 0;
 let hist = [], L_board = null;
+const goldNow = () => (S3 ? S3.gold || null : L && L.kind === 'rescue' ? L : null);       // the gold arrow being freed, on a page or a block
 let rush = null, zen = null;                          // the two endless modes, while one is being played
 const endless = () => mode === 'rush' || mode === 'zen';                                         // moves that can be taken back on pages where the order matters
 const goldC = () => (theme.dark ? hex('#EBC15A') : hex('#B9861A'));      // the gold arrow's ink
@@ -2840,12 +2902,12 @@ function hud(heartHit) {
     el.classList.remove('hit');
     if (heartHit && i === hearts) { void el.getBoundingClientRect(); el.classList.add('hit'); }
   });
-  const cn = $('count'), was = cn.textContent, gold = !S3 && L && L.kind === 'rescue';
-  if (gold) { cn.textContent = L.taps; $('countOf').textContent = (L.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + L.par; }
+  const cn = $('count'), was = cn.textContent, gold = goldNow();
+  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = (gold.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + gold.par; }
   else { cn.textContent = total - left; $('countOf').textContent = 'of ' + total + ' cleared'; }
-  if (was !== cn.textContent && (gold ? L.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
-  $('fill').style.width = (gold ? Math.min(1, L.taps / L.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
-  $('fill').classList.toggle('over', !!gold && L.taps > L.par);
+  if (was !== cn.textContent && (gold ? gold.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
+  $('fill').style.width = (gold ? Math.min(1, gold.taps / gold.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
+  $('fill').classList.toggle('over', !!gold && gold.taps > gold.par);
 }
 
 /* ---------- rules ---------- */
@@ -3066,9 +3128,9 @@ function finish() {
   over = true;
   const ms = playMs(), my = epoch, miss = mistakes, count = total, longest = bestPull;
   // a monument is judged by its size: a couple of slips in several hundred arrows is still a clean job
-  const resc = !S3 && !!L && L.kind === 'rescue', extra = resc ? L.taps - L.par + miss : 0;          // a gold arrow is judged by how few moves it took
+  const G0 = goldNow(), resc = !!G0, extra = resc ? G0.taps - G0.par + miss : 0;          // a gold arrow is judged by how few moves it took
   const stars = S3 && S3.big ? (miss <= Math.max(2, count * 0.012) ? 3 : miss <= count * 0.04 ? 2 : 1) : resc ? (extra <= 0 ? 3 : extra <= 2 ? 2 : 1) : clamp(3 - miss, 1, 3);
-  const freed = !resc ? '' : (L.taps === L.par ? 'Freed in ' + L.par + ' moves, the fewest it can be done in.' : 'Freed in ' + L.taps + ' moves. It can be done in ' + L.par + '.') + (miss ? (miss === 1 ? ' One mistake.' : ' ' + miss + ' mistakes.') : '');
+  const freed = !resc ? '' : (G0.taps === G0.par ? 'Freed in ' + G0.par + ' moves, the fewest it can be done in.' : 'Freed in ' + G0.taps + ' moves. It can be done in ' + G0.par + '.') + (miss ? (miss === 1 ? ' One mistake.' : ' ' + miss + ' mistakes.') : '');
   syncUndo();
   let kicker, noteText, nextText, stampKey = '';
   if (pull) { clearTimeout(pull.t); pull = null; }
@@ -3095,9 +3157,9 @@ function finish() {
         save.block = n + 1; if (save.block > (save.blockBest | 0)) save.blockBest = save.block;
         if (n % 10 === 9 && save.blockBest < n + 2) save.blockBest = n + 2;       // the ninth block opens the monument and the next volume too: a monument is never in the way
       }      // a monument opened early does not unlock what follows
-      kicker = S3.big ? S3.name : (S3.dense ? 'Dense block ' : 'Block ') + n;
+      kicker = S3.big ? S3.name : (S3.gold ? 'Gold block ' : S3.dense ? 'Dense block ' : 'Block ') + n;
       if (S3.big && save.mruns) delete save.mruns[n];
-      noteText = miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.';
+      noteText = freed || (miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.');
       nextText = 'Next block';
     }
     if (!calm) finale3();                                 // it unfolds, or comes apart
@@ -3117,7 +3179,7 @@ function finish() {
       if (!save.pics[pic.key]) { save.pics[pic.key] = n; noteText = 'Stamped into your sketchbook: ' + pic.name + '.' + (n % 10 === 0 ? ' Next chapter: ' + chapterInfo(n / 10).name + '.' : ''); }
     }
   }
-  const gain = recordWin({ miss, count: resc ? L.taps : count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
+  const gain = recordWin({ miss, count: resc ? G0.taps : count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
   if (gain.best) noteText += ' A new best time.';
   if (gain.rankUp) {                                   // a new rank brings its pen, and the next page is drawn with it
     const np = PENS[Math.min(PENS.length - 1, rankOf(starsAll()).i)];
@@ -3135,7 +3197,7 @@ function finish() {
     $('winStars').hidden = false; $('againBtn').textContent = 'Play this one again';
     $('winTitle').textContent = resc ? (extra <= 0 ? 'Perfect rescue' : 'Freed') : miss === 0 ? 'Clean sheet' : 'All clear';
     $('winTime').textContent = clock(ms);
-    $('winArrows').textContent = resc ? L.taps : count;
+    $('winArrows').textContent = resc ? G0.taps : count;
     $('winArrowsBox').querySelector('dt').textContent = resc ? 'Moves' : 'Arrows';
     $('winMiss').textContent = miss;
     $('winNote').textContent = noteText;
@@ -3520,14 +3582,16 @@ function drawSwing(c, m, now) {
     else if (e < 260) { const q = e / 260, s2 = 1 - Math.pow(1 - q, 3) + Math.sin(q * Math.PI) * 0.12; a = at(m.from) + (at(m.kind) - at(m.from)) * s2; }
   }
   const r = 0.44, ux = Math.cos(a) * r, uy = Math.sin(a) * r, ink = rgb(theme.inkC), hit = now - m.hitAt, f = hit >= 0 && hit < 320 ? Math.sin((Math.PI * hit) / 320) : 0;
+  const px = cam && cam.s > 0 && !m.art ? 1 / cam.s : 0;              // on a big page, where a cell is small on screen, the bar and pin keep a readable size
   c.fillStyle = rgb(blend(theme.boardC, theme.inkC, theme.dark ? 0.1 : 0.06));               // a little disc of shade, so it reads as a thing on the page
   c.beginPath(); c.arc(m.x, m.y, 0.42, 0, TAU); c.fill();
-  c.strokeStyle = rgb(blend(theme.softC, theme.inkC, 0.25)); c.lineWidth = 0.04;              // the arc it swings through
+  c.strokeStyle = rgb(blend(theme.softC, theme.inkC, 0.25)); c.lineWidth = Math.max(0.04, 1.3 * px);              // the arc it swings through
   c.beginPath(); c.arc(m.x, m.y, 0.33, at(1) + Math.PI / 2 - 0.3, at(2) + Math.PI / 2 + 0.3, true); c.stroke();
-  c.strokeStyle = ink; c.lineWidth = 0.13 * (1 + 0.3 * f); c.lineCap = 'round';
+  c.strokeStyle = ink; c.lineWidth = Math.max(0.13, 3.4 * px) * (1 + 0.3 * f); c.lineCap = 'round';
   c.beginPath(); c.moveTo(m.x - ux, m.y - uy); c.lineTo(m.x + ux, m.y + uy); c.stroke();
-  c.fillStyle = rgb(theme.boardC); c.beginPath(); c.arc(m.x, m.y, 0.095, 0, TAU); c.fill();
-  c.strokeStyle = ink; c.lineWidth = 0.05; c.stroke();
+  const pr = Math.min(0.17, Math.max(0.095, 3 * px));
+  c.fillStyle = rgb(theme.boardC); c.beginPath(); c.arc(m.x, m.y, pr, 0, TAU); c.fill();
+  c.strokeStyle = ink; c.lineWidth = Math.max(0.05, 1.5 * px); c.stroke();
 }
 /* The puzzle sits on a slightly lighter area of the page, ruled off with one fine pen line. */
 function drawFrame(c, plate, S) {
@@ -3705,7 +3769,7 @@ canvas.addEventListener('pointerdown', e => {
     pressed = pk; pressAt = performance.now(); kick(pk >= 0 ? 420 : 60);
     clearTimeout(holdT);
     if (pk >= 0) holdT = setTimeout(() => {              // held, not tapped: pull the thread from here
-      if (!gest || gest.type !== 'tap' || gest.id !== id || over || (L && !S3 && L.kind === 'rescue') || !openArrows().includes(pk)) return;
+      if (!gest || gest.type !== 'tap' || gest.id !== id || over || goldNow() || !openArrows().includes(pk)) return;
       gest.type = 'pull'; pressed = -1; buzz(14); startPull(pk); kick(60);
     }, 340);
   } else if (ptrs.size === 2) {
@@ -3852,7 +3916,7 @@ function drawIntroArt(key) {
     list = [mk([[0, 1], [1, 1], [2, 1], [3, 1]], 0, { gold: true }), mk([[5, 2], [5, 1], [5, 0]], 3), mk([[6, 0], [6, 1], [6, 2]], 1)];
   } else if (key === 'swing') {
     list = [mk([[0, 2], [1, 2], [2, 2]], 0), mk([[6, 0], [6, 1], [6, 2]], 1)];
-    slash = { x: 4.5, y: 2.5, kind: 1, hitAt: -1e9, swing: true, from: 1, flipAt: -1e9 };
+    slash = { x: 4.5, y: 2.5, kind: 1, hitAt: -1e9, swing: true, from: 1, flipAt: -1e9, art: true };
   } else {
     list = [mk([[1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [5, 0]], 3, { two: true, dir2: 1 })];
   }
@@ -4321,7 +4385,7 @@ function openSolid(num) {
   const spec = daily ? dailySolidSpec(dateNum(today())) : solidSpec(num);
   if (!GL3) spec.shape = 'box';                         // the plain renderer can only do boxes
   setTheme(spec.theme);
-  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
+  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.gold && GL3 ? 'Gold block' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
   $('levelBtn').setAttribute('aria-label', (daily ? 'Daily block' : 'Paper block ' + num) + '. Open the contents.');
   const tip = $('tip');
   tip.textContent = num === 1 ? 'Drag to turn the block. Tap an arrow to slide it off the edge of its side.'
@@ -4365,7 +4429,12 @@ function openSolid(num) {
   $('gl').hidden = !GL3; $('net').hidden = false;
   document.documentElement.classList.add('solid');
   fit3(); syncFit(); hud(); kick(INTRO + 1500 + lead);
-  if (spec.mono) toastOnce('mono', 'A monument. Tap or pinch to zoom in, drag to turn it. Your place is kept if you leave.');
+  if (S3.gold) {                                          // a gold block comes to rest with its gold arrow in view
+    const Rt = S3.anim ? S3.anim.Rt : S3.R, V = nearestView3(Rt, v => { const q = spot3(S3.gold.target, v, true); return q && q.head; }) || nearestView3(Rt, v => !!spot3(S3.gold.target, v, true));
+    if (V && V !== Rt) { if (S3.anim) { S3.anim.Rt = V; S3.anim.R0 = S3.R = m3mul(rotY3(-1.25), V); } else S3.R = V.slice(); }
+  }
+  if (S3.gold) toastOnce('gold3', 'A gold block: free the gold arrow in as few moves as you can. Everything else can stay.');
+  else if (spec.mono) toastOnce('mono', 'A monument. Tap or pinch to zoom in, drag to turn it. Your place is kept if you leave.');
   else if (daily) {}
   else if (specs.length > 1 && !save.seen.t_shell) toastOnce('shell', 'There is another block inside this one. Clear the shell to get to it.');
   else if (G.gates.length && !save.seen.t_seal) toastOnce('seal', 'A red seal stops any arrow that would cross it. It lifts when the arrow carrying the same mark leaves.');
@@ -4391,6 +4460,8 @@ function stage3(k, now, from) {
   });
   S3.gates.forEach((g, gi) => { const K = S3.arrows[g.key]; K.keyFor = gi; K.sym = g.sym; });
   for (const A of S3.arrows) A.rest = way3(A, null, false);
+  S3.gold = G.target !== undefined && G.target >= 0 ? { target: G.target, par: G.par, plan: G.plan, taps: 0 } : null;      // a gold block: free that one arrow
+  if (S3.gold) S3.arrows[G.target].gold = true;
 }
 /* A shell is cleared: it comes apart, and what was inside is there. */
 function shellOut3() {
@@ -4609,6 +4680,7 @@ function tap3(i, x, y) {
   A.way = way3(A, ln.lane, true);
   A.laneLen = ln.lane.length;
   left--; moves++; T.rem--;
+  if (T.gold) T.gold.taps++;
   A.D = A.k + A.laneLen + 0.5 + FLY3;
   A.T = calm ? 1 : clamp(190 + A.D * 19, 260, 760);
   A.t = now; A.state = 'out';
@@ -4634,7 +4706,7 @@ function tap3(i, x, y) {
   drawNet3();
   if (T.big && left > 0) saveMono3();
   if (dead && left > 0) lose(700);
-  else if (left === 0) finish();
+  else if (left === 0 || (T.gold && i === T.gold.target)) finish();
   else if (T.rem === 0) shellOut3();
   kick(A.T + 700);
 }
@@ -4650,11 +4722,11 @@ function hint3() {
   if (over) return;
   audio();
   let a = -1;
-  for (const i of T.order) if (T.arrows[i].state === 'idle') { a = i; break; }
+  for (const i of T.gold ? T.gold.plan : T.order) if (T.arrows[i].state === 'idle') { a = i; break; }
   if (a < 0) return;
   if (exit3(T.arrows[a]) < 0) { a = open3()[0]; if (a === undefined) return; }
   const now = performance.now(), Rnow = T.anim && T.anim.Rt ? T.anim.Rt : T.R, zoomed = T.zoom > 1.05;
-  if (T.big || zoomed) {                                 // on a big block, one that is already in front of you if there is one
+  if ((T.big || zoomed) && !T.gold) {                   // on a big block, one that is already in front of you if there is one
     const mx = (view.x0 + view.x1) / 2, my = (view.y0 + view.y1) / 2;
     let best = -1, bd = 1e9;
     for (const i of open3()) { const q = spot3(i, Rnow); if (q && q.head) { const d = Math.hypot(q.x - mx, q.y - my); if (d < bd) { bd = d; best = i; } } }
@@ -4711,7 +4783,7 @@ function viewTo3(n) {                                    // bring one side to th
 /* ---------- how each arrow looks this frame ---------- */
 function look3(A, idx, now) {
   if (A.state === 'gone') { A.live = false; return null; }
-  let off = 0, grow = 1, lw = S3.lw * A.wk, col = theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
+  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
     if (e < 0) { A.live = true; return null; }
@@ -4746,7 +4818,7 @@ function look3(A, idx, now) {
   else geo = cut3(A.way || A.rest, off, off + A.k * grow, A.wk);
   if (!geo || alpha <= 0) return null;
   const fx = A.fx || (A.fx = {});
-  fx.A = A; fx.geo = geo; fx.col = stopped > 0 ? rgb(col) : theme.ink; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
+  fx.A = A; fx.geo = geo; fx.col = stopped > 0 || A.gold ? rgb(col) : theme.ink; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
   fx.fly = geo.head.fly;
   return fx;
 }
@@ -4801,6 +4873,7 @@ function inkSheet3(c, f, list, now, clip, part) {
   for (const g of list) for (const r of g.geo.runs) {
     if (r.fly || r.f !== f) continue;
     if (g.glow > 0) { c.globalAlpha = (0.55 + 0.35 * g.glow) * g.alpha; c.strokeStyle = HI_CSS; c.lineWidth = Math.max(0.42, T.lw * 3.6); c.stroke(r.path); }
+    if (g.gold) { c.globalAlpha = (theme.dark ? 0.3 : 0.24) * g.alpha; c.strokeStyle = rgb(goldC()); c.lineWidth = Math.max(g.lw * 3.4, 0.5); c.stroke(r.path); }
     c.globalAlpha = g.alpha; c.strokeStyle = g.col; c.lineWidth = g.lw; c.stroke(r.path);
   }
   if (clip) c.restore();
@@ -4812,6 +4885,7 @@ function inkSheet3(c, f, list, now, clip, part) {
     if (d.back) { c.lineWidth = 0.035 * T.hk; c.fill(d.back); c.stroke(d.back); }                 // two heads
     else if (A.keyFor >= 0) { const kr = 0.25 * Math.max(T.hk, 0.8); c.fillStyle = rgb(theme.boardC); drawSym(c, d.x, d.y, A.sym, kr * 1.3); c.fillStyle = rgb(RED); drawSym(c, d.x, d.y, A.sym, kr); }      // a key: its seal's mark, in the seal's red, with a little paper round it
     else if (A.timer > 0 || A.late) pips3(c, d.x, d.y, A, now);
+    else if (A.gold) { const st = new Path2D(); starInto(st, d.x, d.y, 0.27 * Math.max(T.hk, 0.8)); c.fill(st); }
     else c.fill(d.path);
   }
   if (T.pv) for (const r of T.pv.runs) {                  // the pressed arrow's way out, as a row of dots
@@ -5466,11 +5540,11 @@ function buildBlocks(box) {
     if (!shut) {
       const grid = el('div', 'nodes');
       for (let k = 1; k <= 9; k++) {
-        const n = v * 10 + k, b = el('button', 'node'), open = n <= best, st = save.blocks[n] | 0;
+        const n = v * 10 + k, b = el('button', 'node' + (k === 8 ? ' k-rescue' : '')), open = n <= best, st = save.blocks[n] | 0;
         b.type = 'button';
         b.appendChild(el('b', '', n));
         b.appendChild(stars(st, 'st'));
-        b.setAttribute('aria-label', 'Paper block ' + n + (open ? ', ' + st + ' of 3 stars' : ', locked'));
+        b.setAttribute('aria-label', (k === 8 ? 'Gold block ' : 'Paper block ') + n + (open ? ', ' + st + ' of 3 stars' : ', locked'));
         if (!open) b.disabled = true;
         if (st > 0) b.classList.add('done');
         if (n === save.block) { b.classList.add('cur'); b.setAttribute('aria-current', 'true'); cur = b; }
