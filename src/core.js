@@ -71,6 +71,11 @@ const FIRST = [[4, 5], [5, 6], [6, 7], [6, 8], [7, 9], [7, 10], [8, 11], [9, 12]
    spiral / trunks / weave = built around those figures, mirror / turn = symmetric. */
 const FIRST_STYLES = ['scatter', 'scatter', 'thread', 'mirror', 'spiral', 'trunks', 'mirror', 'thread', 'turn', 'mirror'];
 const STYLE_CYCLE = ['scatter', 'mirror', 'thread', 'spiral', 'turn', 'weave', 'scatter', 'trunks', 'thread', 'mirror'];
+/* What each page of a chapter asks of you, so that no two pages in a row feel alike: clear the page, free the gold
+   arrow in as few moves as you can, a quick small page for breath, or a page of swinging slashes where order is all. */
+const FIRST_KINDS = ['clear', 'clear', 'clear', 'clear', 'rescue', 'quick', 'clear', 'rescue', 'clear', 'clear'];
+const PAGE_KINDS = ['clear', 'clear', 'quick', 'rescue', 'clear', 'swing', 'rescue', 'clear', 'swing', 'clear'];
+const swingsFrom = 26;                                     // the second half of Ricochet, where slashes are already known
 
 const CHAPTERS = [
   { name: 'First Strokes', theme: 'black', mech: '', sub: 'Send every arrow off the page' },
@@ -116,17 +121,26 @@ const picLevel = k => (k === 0 ? 10 : Math.ceil(k / 2) * 10 + (k % 2 ? 5 : 10));
 function levelSpec(level) {
   const r = rngFrom(level * 7919 + 13);
   const c = Math.floor((level - 1) / 10), i = (level - 1) % 10, boss = i === 9;
+  let kind = c === 0 ? FIRST_KINDS[i] : PAGE_KINDS[i];
+  if (kind === 'swing' && level < swingsFrom) kind = 'clear';
   let w, h;
-  if (c === 0) { w = FIRST[i][0]; h = FIRST[i][1]; }
-  else { w = Math.min(15, Math.round(9.6 + 0.9 * Math.min(c, 7) + i * 0.22)) + (boss || c % 8 === 6 ? 1 : 0); h = Math.round(w * 1.42); }       // never more columns than read well at phone width
+  if (c === 0) { [w, h] = FIRST[kind === 'quick' ? i - 2 : i]; }
+  else {
+    w = Math.min(15, Math.round(9.6 + 0.9 * Math.min(c, 7) + i * 0.22)) + (boss || c % 8 === 6 ? 1 : 0);       // never more columns than read well at phone width
+    if (kind === 'quick') w = Math.min(9, 7 + Math.floor(c / 3));
+    else if (kind === 'swing') w = Math.max(9, w - 2);
+    else if (i === 8) w = Math.min(16, w + 1);
+    h = Math.round(w * 1.42);
+  }
   let shape = 'panel';
   const pk = picIndex(c, i), pic = pk < 0 ? null : PICS[pk];       // picture pages: one to end the first chapter, then two a chapter
   if (pic) shape = pic.key;
-  else if (level >= 7 && (i === 3 || i === 6)) shape = SHAPE_CYCLE[(c * 2 + (i === 3 ? 0 : 1)) % SHAPE_CYCLE.length];
+  else if (level >= 7 && kind === 'clear' && (i === 1 || i === 7 || (c === 0 && i === 6))) shape = SHAPE_CYCLE[(c * 2 + (i === 7 ? 1 : 0)) % SHAPE_CYCLE.length];
   [w, h] = sizeFor(shape, w, h);
   const tier = c >= 8 ? 7 : c, cells = w * h * SHAPE_INFO[shape].f;
   const spec = { w, h, shape, style: pic ? (pic.sym ? 'mirror' : c % 2 ? 'thread' : 'scatter') : c === 0 ? FIRST_STYLES[i] : STYLE_CYCLE[(i + c * 3) % 10],
     maxLen: level <= 2 ? 4 : c % 8 === 7 ? 16 : clampN(5 + Math.floor(level / 5), 6, 11), minLen: level <= 2 ? 2 : level <= 5 ? 3 : 4, free: level <= 10 ? 0.3 : Math.max(0.1, 0.25 - 0.03 * c), cross: 0, mirrors: 0, gates: 0, timers: 0, twoway: 0, slack: 4, seed: level * 100003 };
+  spec.kind = kind;
   if (level <= 2) spec.gentle = true;
   if (tier >= 1) spec.cross = tier === 1 ? 0.22 + 0.02 * i : 0.1 + r() * 0.16;
   if (tier === 2) spec.mirrors = clampN(Math.round(cells * 0.03) + Math.floor(i / 3), 2, 10);
@@ -134,6 +148,16 @@ function levelSpec(level) {
   else if (tier === 4) { spec.timers = 1 + Math.floor(i / 4); spec.gates = i % 2 ? (i > 5 ? 2 : 1) : 0; if (i % 3 === 0) spec.mirrors = Math.round(cells * 0.015); }
   else if (tier === 5) { spec.twoway = 0.14 + 0.01 * i; spec.timers = i > 4 ? 2 : 1; spec.gates = i % 2 ? 2 : 1; if (i % 3 === 1) spec.mirrors = Math.round(cells * 0.015); }
   else if (tier >= 6) { spec.gates = 2 + Math.floor(r() * 3); spec.timers = 2 + Math.floor(r() * 3); spec.twoway = 0.1 + r() * 0.1; spec.mirrors = Math.round(cells * (0.008 + r() * 0.014)); spec.slack = tier > 6 ? 3 : 4; }
+  if (kind === 'rescue') {                                 // how deep the gold arrow is buried
+    const lo = c === 0 ? 3 : Math.min(8, 4 + Math.floor(c / 2) + (i === 6 ? 1 : 0));
+    spec.par = [lo, lo + (c === 0 ? (i < 6 ? 1 : 2) : 3)]; spec.timers = 0;
+    if (spec.style === 'mirror' || spec.style === 'turn') spec.style = 'scatter';
+  } else if (kind === 'swing') {                           // slashes that flip each time an arrow passes
+    spec.timers = 0; spec.gates = Math.min(spec.gates, 1);
+    spec.mirrors = Math.max(spec.mirrors, clampN(Math.round(cells * 0.035), 4, 9));
+    spec.swings = level < 30 ? 1 : clampN(2 + (i === 8 && c >= 4 ? 1 : 0), 1, 3);
+    if (spec.style === 'mirror' || spec.style === 'turn' || spec.style === 'spiral') spec.style = 'scatter';
+  } else if (kind === 'quick') { spec.timers = Math.min(spec.timers, 1); spec.gates = Math.min(spec.gates, 1); spec.free = Math.max(spec.free || 0, 0.2); }
   return withStyle(spec);
 }
 
@@ -144,8 +168,13 @@ function dailySpec(dateInt, tier) {
   if (r() < 0.6) shape = SHAPE_CYCLE[Math.floor(r() * SHAPE_CYCLE.length)];
   [w, h] = sizeFor(shape, w, h);
   const style = STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)];
-  return withStyle({ w, h, shape, style, maxLen: 11, minLen: 4, free: 0.12, cross: tier >= 1 ? 0.2 : 0, mirrors: tier >= 2 ? Math.round(w * h * SHAPE_INFO[shape].f * 0.018) : 0,
+  const sp = withStyle({ w, h, shape, style, maxLen: 11, minLen: 4, free: 0.12, cross: tier >= 1 ? 0.2 : 0, mirrors: tier >= 2 ? Math.round(w * h * SHAPE_INFO[shape].f * 0.018) : 0,
                      gates: tier >= 3 ? 2 : 0, timers: tier >= 4 ? 2 : 0, twoway: tier >= 5 ? 0.15 : 0, slack: 3, seed: dateInt * 7 + tier });
+  const k = dateInt % 3;                                   // the daily page takes turns: clear it, free the gold arrow, swing
+  sp.kind = k === 1 ? 'rescue' : k === 2 && tier >= 2 ? 'swing' : 'clear';
+  if (sp.kind === 'rescue') { sp.par = [5, 9]; sp.timers = 0; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
+  if (sp.kind === 'swing') { sp.timers = 0; sp.gates = Math.min(sp.gates, 1); sp.mirrors = Math.max(sp.mirrors, 6); sp.swings = 2; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
+  return sp;
 }
 
 function makeMask(w, h, shape) {
@@ -828,7 +857,7 @@ function decorate(w, h, arrows, gates, bridge, spec, rng) {
   return order;
 }
 
-function generateLevel(spec) {
+function generateBase(spec) {
   const { w, h } = spec, mask = makeMask(w, h, spec.shape), N = w * h, tight = spec.style === 'thread';
   let maskCount = 0;
   for (let i = 0; i < N; i++) maskCount += mask[i];
@@ -866,5 +895,259 @@ function generateLevel(spec) {
   const order = decorate(w, h, best.arrows, best.gates, best.bridge, spec, rngFrom((spec.seed ^ 0x5bd1e995) >>> 0));
   return { w, h, shape: spec.shape, style: spec.style, sym: spec.sym, mask, arrows: best.arrows, gates: best.gates, bridge: best.bridge, mir: best.bridge.mir, bent: best.bent, order,
            fill: best.fill, rounds: best.rounds, firstFree: best.firstFree, figures: best.figures };
+}
+
+/* ================= choices that matter: gold arrows and swinging slashes ================= */
+
+/* Everything standing in the way of arrow a leaving by end e, at the start: arrows on its way out, and the keys of
+   seals on it. null if that end runs round in a loop. */
+function blockersOf(w, h, arrows, gates, bridge, occ, a, e) {
+  const A = arrows[a], lp = lanePath(w, h, bridge.mir, e ? A.cells[0] : A.cells[A.cells.length - 1], e ? A.dir2 : A.dir);
+  if (!lp) return null;
+  const s = new Set();
+  for (let k = 0; k < lp.cells.length; k++) {
+    const c = lp.cells[k], q = (lp.dirs[k] & 1 ? occ.v : occ.h)[c];
+    if (q >= 0 && q !== a) s.add(q);
+    else if (q === -2) { const G = gates.find(g => g.cell === c); if (G && G.key !== a) s.add(G.key); }
+  }
+  return s;
+}
+/* The fewest arrows that must leave so that arrow t can (t included), choosing ends where an arrow has two, and an
+   order to send them in. Exact for the sizes the game uses; gives up (null) past `cap` steps of search. */
+function rescuePlan(w, h, arrows, gates, bridge, t, cap) {
+  const occ = makeOcc(w, h, arrows, gates, bridge), memo = new Map();
+  const blk = (a, e) => { const k = a * 2 + e; if (!memo.has(k)) memo.set(k, blockersOf(w, h, arrows, gates, bridge, occ, a, e)); return memo.get(k); };
+  const ends = a => (arrows[a].two ? [0, 1] : [0]);
+  let best = null, steps = 0;
+  const S = new Set([t]), choice = new Map();
+  const order = () => {                                   // send them in an order that works, or find there is none (two block each other)
+    const left = new Set(S), out = [];
+    while (left.size) {
+      let moved = false;
+      for (const a of left) {
+        const b = blk(a, choice.get(a));
+        let ok = true;
+        for (const x of b) if (left.has(x)) { ok = false; break; }
+        if (ok) { out.push([a, choice.get(a)]); left.delete(a); moved = true; }
+      }
+      if (!moved) return null;
+    }
+    return out;
+  };
+  const go = todo => {
+    if (++steps > cap) return;
+    if (best && S.size >= best.par) return;
+    if (!todo.length) { const o = order(); if (o) best = { par: S.size, order: o }; return; }
+    const a = todo[todo.length - 1], rest = todo.slice(0, -1);
+    for (const e of ends(a)) {
+      const b = blk(a, e);
+      if (!b) continue;
+      const added = [];
+      for (const x of b) if (!S.has(x)) { S.add(x); added.push(x); }
+      choice.set(a, e);
+      go(rest.concat(added));
+      choice.delete(a);
+      for (const x of added) S.delete(x);
+    }
+  };
+  go([t]);
+  return steps > cap && !best ? null : best;
+}
+/* A gold-arrow page: pick the arrow to free. It must be properly buried (par in [lo, hi]), and most of the page has
+   to be in no way in its way, so that clearing everything is the wrong idea. */
+function pickRescue(w, h, arrows, gates, bridge, lo, hi, rng) {
+  const n = arrows.length, occ = makeOcc(w, h, arrows, gates, bridge);
+  let best = null;
+  for (let t = 0; t < n; t++) {
+    if (!laneOf(w, h, occ, arrows[t], 0).hit || (arrows[t].two && !laneOf(w, h, occ, arrows[t], 1).hit)) continue;
+    const p = rescuePlan(w, h, arrows, gates, bridge, t, 4000);
+    if (!p || p.par < lo || p.par > hi || p.par > n * 0.55) continue;
+    // decoys: arrows that are free to go but are no help, at the start and on the way. Without them it is just tapping.
+    const inPlan = new Set(p.order.map(m => m[0])), o2 = makeOcc(w, h, arrows, gates, bridge);
+    let decoys = 0, first = 0;
+    p.order.forEach(([a2], k) => {
+      let d = 0;
+      for (let b = 0; b < n; b++) if (!inPlan.has(b) && (!laneOf(w, h, o2, arrows[b], 0).hit || (arrows[b].two && !laneOf(w, h, o2, arrows[b], 1).hit))) d++;
+      if (!k) first = d;
+      decoys += Math.min(d, 4);
+      setArrow(o2, bridge, arrows[a2], -1);
+      for (const G of gates) if (G.key === a2) o2.h[G.cell] = o2.v[G.cell] = -1;
+    });
+    if (first < (n > 2 * p.par ? 1 : 0)) continue;
+    const mid = (lo + hi) / 2, score = -Math.abs(p.par - mid) + arrows[t].cells.length * 0.08 + (decoys / p.par) * 0.9 + Math.min(first, 3) * 0.4 + rng() * 0.6;
+    if (!best || score > best.score) best = { score, t, par: p.par, order: p.order, decoys: first };
+  }
+  return best;
+}
+
+/* Swinging slashes flip, / to \ and back, each time an arrow passes over them, so the way out of every arrow that
+   runs through one depends on what went before. The page state is the arrows still on it plus how each swing lies. */
+function swingPass(w, h, mir, swing, A, e) {
+  const lp = lanePath(w, h, mir, e ? A.cells[0] : A.cells[A.cells.length - 1], e ? A.dir2 : A.dir);
+  if (!lp) return null;
+  const odd = [];
+  for (const c of lp.cells) if (swing[c]) { const i = odd.indexOf(c); if (i < 0) odd.push(c); else odd.splice(i, 1); }
+  return odd;
+}
+/* Can the page still be finished? Depth first, with two short cuts: a free arrow that passes no swing can always go
+   at once (it only takes a body away, which never hurts), and a position once found hopeless is not tried again.
+   Returns { moves: [[arrow, end], ...] } if it can, null if it cannot, undefined if it ran out of `cap` before knowing. */
+function solveSwing(w, h, arrows, gates, bridge, mir0, swing, alive0, cap) {
+  const n = arrows.length, mir = Uint8Array.from(mir0), alive = Uint8Array.from(alive0), swings = [];
+  for (let c = 0; c < swing.length; c++) if (swing[c]) swings.push(c);
+  const occ = { h: new Int16Array(w * h).fill(-1), v: new Int16Array(w * h).fill(-1), m: mir };
+  arrows.forEach((A, i) => { if (alive[i]) setArrow(occ, bridge, A, i); });
+  for (const G of gates) if (alive[G.key]) occ.h[G.cell] = occ.v[G.cell] = -2;
+  const seen = new Set(), seq = [];
+  let nodes = 0, out = false, left = 0;
+  for (let i = 0; i < n; i++) left += alive[i];
+  const take = (i, e, flips) => {
+    alive[i] = 0; left--; setArrow(occ, bridge, arrows[i], -1);
+    for (const G of gates) if (G.key === i) occ.h[G.cell] = occ.v[G.cell] = -1;
+    for (const c of flips) mir[c] = 3 - mir[c];
+    seq.push([i, e, flips]);
+  };
+  const undo = () => {
+    const [i, , flips] = seq.pop();
+    for (const c of flips) mir[c] = 3 - mir[c];
+    for (const G of gates) if (G.key === i) occ.h[G.cell] = occ.v[G.cell] = -2;
+    setArrow(occ, bridge, arrows[i], i); alive[i] = 1; left++;
+  };
+  const freeEnds = i => {
+    const A = arrows[i], r = [];
+    if (!laneOf(w, h, occ, A, 0).hit) r.push(0);
+    if (A.two && !laneOf(w, h, occ, A, 1).hit) r.push(1);
+    return r;
+  };
+  const dfs = () => {
+    const mark = seq.length;
+    for (let again = true; again;) {                      // the safe moves first, all of them
+      again = false;
+      for (let i = 0; i < n; i++) {
+        if (!alive[i]) continue;
+        for (const e of freeEnds(i)) { const f = swingPass(w, h, mir, swing, arrows[i], e); if (f && !f.length) { take(i, e, f); again = true; break; } }
+      }
+    }
+    if (!left) return true;
+    let key = '';
+    for (let i = 0; i < n; i++) key += alive[i];
+    for (const c of swings) key += mir[c];
+    if (!seen.has(key) && ++nodes <= cap) {
+      seen.add(key);
+      for (let i = 0; i < n; i++) {
+        if (!alive[i]) continue;
+        for (const e of freeEnds(i)) {
+          const f = swingPass(w, h, mir, swing, arrows[i], e);
+          if (!f) continue;
+          take(i, e, f);
+          if (dfs()) return true;
+          undo();
+        }
+      }
+    } else if (nodes > cap) out = true;
+    while (seq.length > mark) undo();
+    return false;
+  };
+  if (dfs()) return { moves: seq.map(m => [m[0], m[1]]) };
+  return out ? undefined : null;
+}
+/* How often someone tapping free arrows at random gets stuck: the measure of whether the order really matters. */
+function swingStuck(w, h, arrows, gates, bridge, mir0, swing, tries, rng) {
+  let stuck = 0;
+  for (let t = 0; t < tries; t++) {
+    const mir = Uint8Array.from(mir0), occ = makeOcc(w, h, arrows, gates, bridge);
+    occ.m = mir;
+    const alive = arrows.map(() => true);
+    let left = arrows.length;
+    while (left) {
+      const moves = [];
+      for (let i = 0; i < arrows.length; i++) {
+        if (!alive[i]) continue;
+        if (!laneOf(w, h, occ, arrows[i], 0).hit) moves.push([i, 0]);
+        if (arrows[i].two && !laneOf(w, h, occ, arrows[i], 1).hit) moves.push([i, 1]);
+      }
+      if (!moves.length) { stuck++; break; }
+      const [i, e] = moves[Math.floor(rng() * moves.length)], f = swingPass(w, h, mir, swing, arrows[i], e);
+      alive[i] = false; left--; setArrow(occ, bridge, arrows[i], -1);
+      for (const G of gates) if (G.key === i) occ.h[G.cell] = occ.v[G.cell] = -1;
+      for (const c of f) mir[c] = 3 - mir[c];
+    }
+  }
+  return stuck / tries;
+}
+/* Put swings where many ways out cross: on a slash already there, on an empty cell, or on the tail cell of a long
+   arrow (which is trimmed by one). Of the sets tried, keep one that still has a way through and that most often
+   catches out someone who does not think ahead. */
+function swingify(G, spec, rng) {
+  const { w, h, gates, bridge, mask } = G, N = w * h, mir = bridge.mir, arrows = G.arrows;
+  const occ = makeOcc(w, h, arrows, gates, bridge), traffic = new Int16Array(N), keys = new Set(gates.map(g => g.key)), gateCell = new Set(gates.map(g => g.cell));
+  for (const A of arrows) for (const e of A.two ? [0, 1] : [0]) {
+    const lp = lanePath(w, h, mir, e ? A.cells[0] : A.cells[A.cells.length - 1], e ? A.dir2 : A.dir);
+    if (lp) for (const c of new Set(lp.cells)) traffic[c]++;
+  }
+  const pool = [];
+  for (let c = 0; c < N; c++) {
+    if (!mask[c] || bridge[c] || gateCell.has(c) || traffic[c] < 2) continue;
+    const a = occ.h[c];
+    if (mir[c]) pool.push({ c, a: -1, t: traffic[c] + 1 });
+    else if (a === -1 && occ.v[c] === -1) pool.push({ c, a: -1, t: traffic[c] });
+    else if (a >= 0 && a === occ.v[c] && arrows[a].cells[0] === c && arrows[a].cells.length >= 4 && !arrows[a].two && !keys.has(a) && !bridge[arrows[a].cells[1]]) pool.push({ c, a, t: traffic[c] });      // (its new tail must not sit on a crossing)
+  }
+  if (!pool.length) return null;
+  pool.sort((p, q) => q.t - p.t);
+  const top = pool.slice(0, 14), k = Math.min(spec.swings || 1, top.length), alive = new Uint8Array(arrows.length).fill(1);
+  let best = null;
+  for (let t = 0; t < 40; t++) {
+    const pick = [], used = new Set();
+    for (let g = 0; g < 30 && pick.length < k; g++) {
+      const q = top[Math.floor(Math.pow(rng(), 1.6) * top.length)];          // busier cells more often
+      if (pick.includes(q) || (q.a >= 0 && used.has(q.a))) continue;
+      let near = false;
+      for (const p of pick) if (Math.abs((p.c % w) - (q.c % w)) + Math.abs(Math.floor(p.c / w) - Math.floor(q.c / w)) < 2) near = true;
+      if (near) continue;
+      pick.push(q); if (q.a >= 0) used.add(q.a);
+    }
+    if (pick.length < k) continue;
+    const arr = arrows.map(A => (used.has(arrows.indexOf(A)) ? Object.assign({}, A, { cells: A.cells.slice(1) }) : A));
+    const sw = new Uint8Array(N), m0 = Uint8Array.from(mir);
+    for (const p of pick) { sw[p.c] = 1; m0[p.c] = mir[p.c] ? (rng() < 0.5 ? mir[p.c] : 3 - mir[p.c]) : rng() < 0.5 ? 1 : 2; }
+    const br = Object.create(bridge); br.mir = m0;
+    const sol = solveSwing(w, h, arr, gates, br, m0, sw, alive, 8000);
+    if (!sol) continue;
+    const stuck = swingStuck(w, h, arr, gates, br, m0, sw, 30, rng);
+    const score = -Math.abs(stuck - 0.6) + pick.reduce((s2, p) => s2 + p.t, 0) * 0.01;
+    if (!best || score > best.score) best = { score, arrows: arr, swing: sw, mir: m0, moves: sol.moves, stuck };
+    if (stuck >= 0.4 && stuck <= 0.8) break;
+  }
+  return best;
+}
+
+/* A page, with whatever its kind asks for. A gold-arrow or swing page that will not come out right on one seed is
+   tried on the next. */
+function generateLevel(spec) {
+  for (let r = 0; r < 6; r++) {
+    const sp = r ? Object.assign({}, spec, { seed: spec.seed + r * 7717 }) : spec, G = generateBase(sp);
+    G.kind = spec.kind || 'clear';
+    if (G.kind === 'rescue') {
+      const lo = spec.par ? spec.par[0] : 4, hi = spec.par ? spec.par[1] : 8;
+      const p = pickRescue(G.w, G.h, G.arrows, G.gates, G.bridge, lo, hi, rngFrom(sp.seed ^ 0x2545f491)) || (r >= 3 ? pickRescue(G.w, G.h, G.arrows, G.gates, G.bridge, 3, hi + 3, rngFrom(sp.seed)) : null);
+      if (!p) continue;
+      G.target = p.t; G.par = p.par; G.plan = p.order; G.order = p.order.map(m => m[0]); G.decoys = p.decoys;
+      return G;
+    }
+    if (G.kind === 'swing') {
+      const sw = swingify(G, spec, rngFrom(sp.seed ^ 0x68e31da4));
+      if (!sw || (sw.stuck < 0.3 && r < 5)) continue;
+      G.arrows = sw.arrows; G.swing = sw.swing; G.mir = sw.mir; G.bridge.mir = sw.mir; G.plan = sw.moves; G.order = sw.moves.map(m => m[0]); G.stuck = sw.stuck;
+      // a seal that no way out crosses, whichever way the swings lie, is taken off (its key is then just an arrow)
+      const alt = Uint8Array.from(sw.mir);
+      for (let c = 0; c < alt.length; c++) if (sw.swing[c]) alt[c] = 3 - alt[c];
+      G.gates = G.gates.filter(g => G.arrows.some(A => [sw.mir, alt].some(m => [0, 1].some(e => { if (e && !A.two) return false; const lp = lanePath(G.w, G.h, m, e ? A.cells[0] : A.cells[A.cells.length - 1], e ? A.dir2 : A.dir); return lp && lp.cells.includes(g.cell); }))));
+      return G;
+    }
+    return G;
+  }
+  const G = generateBase(Object.assign({}, spec, { kind: 'clear' })); G.kind = 'clear';     // never seen in the tests; a plain page rather than nothing
+  return G;
 }
 /* ================= end core ================= */

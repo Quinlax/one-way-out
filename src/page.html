@@ -110,6 +110,12 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .hint{position:relative;z-index:0;height:48px;padding:0 16px;background:none;border:0;color:var(--hi-ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase}
 .hint::before{content:"";position:absolute;z-index:-1;left:5px;right:5px;top:12px;bottom:11px;background:var(--hi);border-radius:3px 10px 4px 9px;transform:rotate(-1.6deg)}
 .hint:active::before{filter:brightness(.93)}
+.undo{height:48px;padding:0 10px;background:none;border:0;color:var(--ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
+.undo[hidden]{display:none}
+.undo:disabled{opacity:.28}
+.undo.nudge{animation:nudge .9s ease 2}
+@keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+#fill.over{background:var(--soft)}
 </style>
 <footer id="bottom">
   <p id="toast" role="status" hidden></p>
@@ -122,6 +128,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <button class="icon-btn" id="fitBtn" type="button" aria-label="Show the whole page" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
     </button>
+    <button class="undo" id="undoBtn" type="button" hidden>Undo</button>
     <button class="hint" id="hintBtn" type="button">Hint</button>
   </div>
 </footer>
@@ -191,6 +198,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .node.cur b::before{content:"";position:absolute;z-index:-1;inset:-7px -9px;background:var(--hi);border-radius:5px 14px 6px 12px;transform:rotate(-4deg)}
 .node.cur:not(.done) b{color:var(--hi-ink);border-color:var(--hi-ink)}
 .node:disabled{opacity:.36;cursor:default}
+.node.k-rescue b::after{content:"";position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:#C9961E;box-shadow:0 0 0 2px var(--c-paper)}
+.node.k-swing b::after{content:"";position:absolute;right:1px;top:-4px;width:3px;height:15px;border-radius:2px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 0 2px var(--c-paper)}
+.node.k-quick b{width:36px;height:36px;margin:4px 0;font-size:17px}
 .node:disabled b{border-style:dashed}
 .node:disabled .st{visibility:hidden}
 .node .st svg{width:10px;height:10px;fill:currentColor}

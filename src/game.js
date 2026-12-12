@@ -171,6 +171,8 @@ const cam = { s: 30, x: 0, y: 0, fit: 30, max: 56, anim: null };
 let VS = { S: 30, X: 0, Y: 0, dpr: 1 };
 let pressed = -1, hint = -1, hintFrom = 0, animUntil = 0, raf = 0, shakeAt = -1e9, shakeDir = 0, winAt = -1, frameNo = 0, marks = [];
 let pull = null, bestPull = 0, holdT = 0, lead = 0, turning = false, pressAt = 0;
+let hist = [], L_board = null;                                         // moves that can be taken back on pages where the order matters
+const goldC = () => (theme.dark ? hex('#EBC15A') : hex('#B9861A'));      // the gold arrow's ink
 const playMs = () => banked + (playFrom ? performance.now() - playFrom : 0);
 const onBoard = A => A.state === 'idle' || A.state === 'bump';
 
@@ -427,7 +429,7 @@ function openLevel(kind, num, run) {
   } else {
     current = num; save.level = num; if (num > save.best) save.best = num;
     spec = levelSpec(num); themeKey = chapterInfo(Math.floor((num - 1) / 10)).theme; runId = 'L' + num;
-    $('tabK').textContent = 'No.'; $('levelNum').textContent = num;
+    $('tabK').textContent = ({ rescue: 'Gold', swing: 'Swing', quick: 'Quick' })[spec.kind] || 'No.'; $('levelNum').textContent = num;
     $('levelBtn').setAttribute('aria-label', 'Level ' + num + '. Open the contents.');
   }
   setTheme(themeKey);
@@ -439,12 +441,19 @@ function openLevel(kind, num, run) {
   tip.hidden = !first;
   hideToast();
 
-  const G = generateLevel(spec), now = performance.now();
+  const bkey = runId + '|' + (spec.kind || 'clear') + '|' + spec.seed + '|' + spec.w + 'x' + spec.h;
+  let B = run && run.id === runId && run.board && run.board.key === bkey ? run.board : boards.get(bkey);
+  if (!B) { B = packBoard(generateLevel(spec)); B.key = bkey; }
+  boards.set(bkey, B);
+  const G = unpackBoard(B), now = performance.now();
+  L_board = B;
   L = { w: G.w, h: G.h, shape: G.shape, style: G.style, mask: G.mask, order: G.order, bridge: G.bridge, mir: G.mir, over: new Uint8Array(G.w * G.h), bridges: [],
-        mirrors: [], mirAt: new Map(), plate: plateFor(G.shape, G.w, G.h, G.mask) };
+        mirrors: [], mirAt: new Map(), plate: plateFor(G.shape, G.w, G.h, G.mask),
+        kind: G.kind || 'clear', target: G.kind === 'rescue' ? G.target : -1, par: G.par || 0, plan: G.plan || null, swing: G.swing || null, taps: 0, undo: false };
+  if (kind === 'daily') $('tabK').textContent = ({ rescue: 'Gold', swing: 'Swing' })[L.kind] || 'Daily';
   for (let c = 0; c < G.mir.length; c++) {
     if (!G.mir[c]) continue;
-    const m = { cell: c, x: (c % G.w) + 0.5, y: Math.floor(c / G.w) + 0.5, kind: G.mir[c], hitAt: -1e9 };
+    const m = { cell: c, x: (c % G.w) + 0.5, y: Math.floor(c / G.w) + 0.5, kind: G.mir[c], hitAt: -1e9, swing: !!(L.swing && L.swing[c]), from: G.mir[c], flipAt: -1e9 };
     L.mirrors.push(m); L.mirAt.set(c, m);
   }
   for (let c = 0; c < G.bridge.length; c++) {
@@ -461,11 +470,12 @@ function openLevel(kind, num, run) {
   gates.forEach((g, gi) => { arrows[g.key].keyFor = gi; arrows[g.key].sym = g.sym; });
   occ = makeOcc(L.w, L.h, arrows, gates, L.bridge);
   popAt = new Float64Array(L.w * L.h).fill(-1e9);
+  hist = []; L.undo = !!L.swing || arrows.some(A => A.timer > 0);
   total = left = arrows.length; hearts = 3; mistakes = 0; moves = 0; lateList = []; combo = 0; lastGo = 0;
   over = false; hinted = false; banked = 0; playFrom = 0; hint = -1; winAt = -1; pressed = -1; marks = [];
   clearTimeout(holdT); if (pull) clearTimeout(pull.t); pull = null; bestPull = 0; $('pull').hidden = true;
 
-  const sig = 'v9:' + L.w + 'x' + L.h + ':' + total;
+  const sig = 'v10:' + L.kind + ':' + L.w + 'x' + L.h + ':' + total;
   if (run && run.id === runId && run.sig === sig && Array.isArray(run.gone) && run.gone.length < total) {
     for (const i of run.gone) {
       const A = arrows[i]; if (!A || A.state !== 'idle') continue;
@@ -479,22 +489,46 @@ function openLevel(kind, num, run) {
       if (A.timer < 0) A.timer = 0;
     }
     mistakes = run.mistakes | 0; hearts = clamp(3 - mistakes, 1, 3); banked = +run.ms || 0;
+    L.taps = run.taps | 0;
+    if (L.swing && Array.isArray(run.sw)) for (const [c, k] of run.sw) {          // how each swing lay when the page was left
+      if (!L.swing[c] || (k !== 1 && k !== 2)) continue;
+      L.mir[c] = k; const m = L.mirAt.get(c); if (m) { m.kind = m.from = k; }
+    }
   } else {
     const slot = kind === 'daily' ? 'dailyRun' : 'run';      // a restart clears this board's saved run, never another board's
     if (save[slot] && save[slot].id === runId) save[slot] = null;
   }
   persist();
-  measure(); resetCamera(); hud(); kick(INTRO + 600 + lead);
+  measure(); resetCamera(); hud(); syncUndo(); kick(INTRO + 600 + lead);
   queueIntros();
   if (!introQueue.length) {
     if (first) {}                                                     // the first pages carry their own tip
-    else if (L.style === 'thread' && (save.seen.n_pull | 0) < 3) {    // explain the first few, then let the board speak for itself
+    else if (L.style === 'thread' && L.kind !== 'rescue' && (save.seen.n_pull | 0) < 3) {    // explain the first few, then let the board speak for itself
       save.seen.n_pull = (save.seen.n_pull | 0) + 1; persist();
       showToast('Loose ends. Find an arrow that can move, then hold it to pull the thread.', 5600);
     }
     else if (L.style === 'spiral') toastOnce('spiral', 'Spirals unwind from the outside in.');
     else if (SHAPE_INFO[L.shape].pic && !save.pics[L.shape]) toastOnce('pic', 'A picture page. Clear it to stamp it into your sketchbook.');
   }
+}
+
+/* Every page is kept exactly as it was first made: going back to it, playing it again, or picking up a half-done
+   page after the app was closed always gives the same page. (Chrome's optimiser can make the generator's very
+   first page of a session come out differently from later ones, so the layout itself is stored, not just its seed.) */
+const boards = new Map();
+const digits = a => Array.from(a, v => String.fromCharCode(48 + v)).join('');
+const undigits = s => Uint8Array.from(s, ch => ch.charCodeAt(0) - 48);
+function packBoard(G) {
+  return { w: G.w, h: G.h, shape: G.shape, style: G.style, kind: G.kind || 'clear', mask: digits(G.mask), bridge: digits(G.bridge), mir: digits(G.mir), swing: G.swing ? digits(G.swing) : '',
+           arrows: G.arrows.map(A => [A.cells.slice(), A.dir, A.two ? A.dir2 : -1, A.timer | 0]), gates: G.gates.map(g => [g.cell, g.key, g.sym]), order: G.order.slice(),
+           target: G.target == null ? -1 : G.target, par: G.par || 0, plan: G.plan ? G.plan.map(m => m.slice()) : null };
+}
+function unpackBoard(B) {
+  const bridge = undigits(B.bridge), mir = undigits(B.mir);
+  bridge.mir = mir;
+  return { w: B.w, h: B.h, shape: B.shape, style: B.style, kind: B.kind, mask: undigits(B.mask), bridge, mir, swing: B.swing ? undigits(B.swing) : null,
+           arrows: B.arrows.map(([cells, dir, d2, t]) => ({ cells: cells.slice(), dir, two: d2 >= 0, dir2: d2, timer: t })), gates: B.gates.map(([cell, key, sym]) => ({ cell, key, sym })),
+           order: B.order.slice(), target: B.target, par: B.par, plan: B.plan ? B.plan.map(m => m.slice()) : null };
 }
 
 /* Change page with a turn: a blank leaf comes across, the new puzzle is set up behind it, then it is inked on. */
@@ -523,7 +557,9 @@ function saveRun() {
   if (S3) return;                                        // a block is short enough to start again
   const gone = [];
   arrows.forEach(A => { if (A.state === 'out' || A.state === 'gone') gone.push(A.i); });
-  const run = { id: runId, sig: 'v9:' + L.w + 'x' + L.h + ':' + total, gone, late: lateList, mistakes, ms: Math.round(playMs()) };
+  const run = { id: runId, sig: 'v10:' + L.kind + ':' + L.w + 'x' + L.h + ':' + total, gone, late: lateList, mistakes, ms: Math.round(playMs()), taps: L.taps };
+  if (L.swing) run.sw = L.mirrors.filter(m => m.swing).map(m => [m.cell, L.mir[m.cell]]);
+  run.board = L_board;
   if (mode === 'daily') save.dailyRun = run; else save.run = run;
   persist();
 }
@@ -537,10 +573,12 @@ function hud(heartHit) {
     el.classList.remove('hit');
     if (heartHit && i === hearts) { void el.getBoundingClientRect(); el.classList.add('hit'); }
   });
-  const cn = $('count'), was = cn.textContent;
-  cn.textContent = total - left; $('countOf').textContent = 'of ' + total + ' cleared';
-  if (was !== cn.textContent && left < total && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
-  $('fill').style.width = (total ? ((total - left) / total) * 100 : 0) + '%';
+  const cn = $('count'), was = cn.textContent, gold = !S3 && L && L.kind === 'rescue';
+  if (gold) { cn.textContent = L.taps; $('countOf').textContent = (L.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + L.par; }
+  else { cn.textContent = total - left; $('countOf').textContent = 'of ' + total + ' cleared'; }
+  if (was !== cn.textContent && (gold ? L.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
+  $('fill').style.width = (gold ? Math.min(1, L.taps / L.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
+  $('fill').classList.toggle('over', !!gold && L.taps > L.par);
 }
 
 /* ---------- rules ---------- */
@@ -590,9 +628,13 @@ function setTrack(A, end, ln) {
 const leaveTime = (A, dist) => ((-0.18 + Math.sqrt(0.0324 + (3.28 * dist) / A.D)) / 1.64) * A.T;
 
 function depart(A, end, ln, now) {
+  hist.push({ i: A.i, left, moves, late: lateList.length, tm: arrows.map(B => B.timer), flips: [] });
   setArrow(occ, L.bridge, A, -1);
   setTrack(A, end, ln);
+  // a swinging slash it passes flips once it has gone over (the way out it took was worked out before)
+  const flips = L.swing ? swingPass(L.w, L.h, L.mir, L.swing, A, end) || [] : [];
   left--; moves++;
+  if (L.kind === 'rescue') L.taps++;
   const last = A.trk[A.trk.length - 1], px = cam.x + last.x * cam.s, py = cam.y + last.y * cam.s;
   A.D = ln.path.length + Math.max(1.5, [W - px, view.y1 + 10 - py, px, py - view.y0 + 10][A.out] / cam.s) + A.k + 1.2;
   const bends = ln.path.reduce((n, c) => n + (L.mir[c] ? 1 : 0), 0);
@@ -606,6 +648,12 @@ function depart(A, end, ln, now) {
     }
     ln.path.forEach((c, j) => { const m = L.mirAt.get(c); if (m) m.hitAt = now + leaveTime(A, j + 1); });
   }
+  for (const c of flips) {
+    L.mir[c] = 3 - L.mir[c];
+    const m = L.mirAt.get(c);
+    if (m) { m.from = m.kind; m.kind = L.mir[c]; m.flipAt = now + (calm ? 0 : leaveTime(A, ln.path.indexOf(c) + 1)); }
+  }
+  hist[hist.length - 1].flips = flips;
   combo = now - lastGo < 1500 ? combo + 1 : 0; lastGo = now;
   sfx.go(combo); buzz(10);
   if (A.keyFor >= 0) {
@@ -628,9 +676,45 @@ function depart(A, end, ln, now) {
   } else if (close) sfx.tick();
   hud(late > 0);
   if (dead && left > 0) lose(700);
-  else if (left === 0) finish();
-  else saveRun();
+  else if (left === 0 || (L.kind === 'rescue' && A.i === L.target)) finish();
+  else {
+    saveRun();
+    if (L.swing && !openArrows().length) setTimeout(() => { if (!over && L && L.swing && !openArrows().length) stuckNow(false); }, calm ? 0 : A.T);
+  }
+  syncUndo();
   kick(A.T + 700);
+}
+/* ---------- taking a move back, on pages where the order matters ---------- */
+function syncUndo() {
+  const b = $('undoBtn');
+  b.hidden = !!S3 || !L || !L.undo;
+  b.disabled = over || !hist.length;
+}
+function undoMove() {
+  if (over || S3 || !L || !hist.length) return;
+  const e = hist.pop(), A = arrows[e.i], now = performance.now();
+  if (pull) endPull();
+  A.state = 'idle'; A.trk = null; A.end = 0; A.t = 0; A.born = calm ? -1e9 : now - INTRO * 0.4;
+  setArrow(occ, L.bridge, A, A.i);
+  if (A.keyFor >= 0) { const g = gates[A.keyFor]; g.open = false; g.openAt = -1e9; occ.h[g.cell] = occ.v[g.cell] = -2; }
+  for (const c of e.flips) {
+    L.mir[c] = 3 - L.mir[c];
+    const m = L.mirAt.get(c);
+    if (m) { m.from = m.kind; m.kind = L.mir[c]; m.flipAt = now; }
+  }
+  arrows.forEach((B, k) => { B.timer = e.tm[k]; });
+  lateList.length = e.late;
+  left = e.left; moves = e.moves;
+  hint = -1; combo = 0; lastGo = 0;
+  $('undoBtn').classList.remove('nudge');
+  buzz(8); sfx.lift(0.08);
+  hud(); saveRun(); syncUndo(); kick(INTRO + 500);
+}
+/* nothing can leave, or (asked for a hint) nothing that is left can be done in an order that works */
+function stuckNow(fromHint) {
+  showToast(fromHint ? 'There is no way to finish from here. Undo, and try another order.' : 'No arrow can leave now. Undo, and try another order.', 5200);
+  const b = $('undoBtn'); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+  buzz([20, 40, 20]);
 }
 
 function bump(A, end, ln, now) {
@@ -713,7 +797,10 @@ function finish() {
   over = true;
   const ms = playMs(), my = epoch, miss = mistakes, count = total, longest = bestPull;
   // a monument is judged by its size: a couple of slips in several hundred arrows is still a clean job
-  const stars = S3 && S3.big ? (miss <= Math.max(2, count * 0.012) ? 3 : miss <= count * 0.04 ? 2 : 1) : clamp(3 - miss, 1, 3);
+  const resc = !S3 && !!L && L.kind === 'rescue', extra = resc ? L.taps - L.par + miss : 0;          // a gold arrow is judged by how few moves it took
+  const stars = S3 && S3.big ? (miss <= Math.max(2, count * 0.012) ? 3 : miss <= count * 0.04 ? 2 : 1) : resc ? (extra <= 0 ? 3 : extra <= 2 ? 2 : 1) : clamp(3 - miss, 1, 3);
+  const freed = !resc ? '' : (L.taps === L.par ? 'Freed in ' + L.par + ' moves, the fewest it can be done in.' : 'Freed in ' + L.taps + ' moves. It can be done in ' + L.par + '.') + (miss ? (miss === 1 ? ' One mistake.' : ' ' + miss + ' mistakes.') : '');
+  syncUndo();
   let kicker, noteText, nextText, stampKey = '';
   if (pull) { clearTimeout(pull.t); pull = null; }
   if (mode === 'daily') {
@@ -722,7 +809,7 @@ function finish() {
     if (save.daily.date === t && stars >= (save.daily.stars | 0)) { save.daily.stars = stars; save.daily.ms = Math.round(ms); }
     save.dailyRun = null;
     kicker = 'Daily page · ' + dayLabel(t);
-    noteText = save.streak > 1 ? save.streak + ' days in a row.' : 'First day of a new streak.';
+    noteText = (freed ? freed + ' ' : '') + (save.streak > 1 ? save.streak + ' days in a row.' : 'First day of a new streak.');
     nextText = 'Back to the levels';
   } else if (mode === 'solid') {
     const n = blockNo;
@@ -752,7 +839,7 @@ function finish() {
     save.level = n + 1; if (save.level > save.best) save.best = save.level;
     save.run = null;
     kicker = 'No. ' + n;
-    noteText = miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.';
+    noteText = freed || (miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.');
     if (n % 10 === 0) noteText = 'Chapter finished. Next: ' + chapterInfo(n / 10).name + '.';
     nextText = 'Next level';
     const pic = SHAPE_INFO[L.shape].pic;
@@ -761,7 +848,7 @@ function finish() {
       if (!save.pics[pic.key]) { save.pics[pic.key] = n; noteText = 'Stamped into your sketchbook: ' + pic.name + '.' + (n % 10 === 0 ? ' Next chapter: ' + chapterInfo(n / 10).name + '.' : ''); }
     }
   }
-  const gain = recordWin({ miss, count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
+  const gain = recordWin({ miss, count: resc ? L.taps : count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
   if (gain.best) noteText += ' A new best time.';
   if (gain.rankUp) noteText += ' New rank: ' + gain.rankUp + '.';
   persist();
@@ -772,13 +859,14 @@ function finish() {
   setTimeout(() => {
     if (my !== epoch) return;
     $('winKicker').textContent = kicker;
-    $('winTitle').textContent = miss === 0 ? 'Clean sheet' : 'All clear';
+    $('winTitle').textContent = resc ? (extra <= 0 ? 'Perfect rescue' : 'Freed') : miss === 0 ? 'Clean sheet' : 'All clear';
     $('winTime').textContent = clock(ms);
-    $('winArrows').textContent = count;
+    $('winArrows').textContent = resc ? L.taps : count;
+    $('winArrowsBox').querySelector('dt').textContent = resc ? 'Moves' : 'Arrows';
     $('winMiss').textContent = miss;
     $('winNote').textContent = noteText;
     $('nextLabel').textContent = nextText;
-    $('winPullBox').hidden = longest < 3; $('winPull').textContent = longest; $('winArrowsBox').hidden = longest >= 3;
+    $('winPullBox').hidden = resc || longest < 3; $('winPull').textContent = longest; $('winArrowsBox').hidden = !resc && longest >= 3;
     $('pull').hidden = true;
     const st = [...$('winStars').children], card = $('winSheet').firstElementChild, wp = $('winPic');
     st.forEach(el => el.classList.remove('on'));
@@ -834,10 +922,15 @@ function drawBadges(c, v, A, x, y, now) {
 }
 
 /* Work out how an arrow looks this frame (path, colour, effects). Returns null if it is not drawn. */
+/* a five-pointed star, for the tail of the gold arrow */
+function starInto(p, x, y, r) {
+  for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + (j * Math.PI) / 5, q = j & 1 ? r * 0.45 : r; p[j ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); }
+  p.closePath();
+}
 function look(A, idx, now) {
   if (A.state === 'gone') return null;
-  const k = A.k;
-  let off = 0, grow = 1, lw = lwNow, col = theme.inkC, glow = 0, stopped = 0;
+  const k = A.k, gold = !!A.gold || (!!L && !S3 && L.kind === 'rescue' && idx === L.target);
+  let off = 0, grow = 1, lw = lwNow, col = gold ? goldC() : theme.inkC, glow = 0, stopped = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
     if (e < 0) return null;
@@ -875,6 +968,7 @@ function look(A, idx, now) {
   if (idx === pressed) lw *= 1.4;
 
   let stem = A.stem, heads = A.heads, dot = A.dot, bx = A.pts[A.mid].x, by = A.pts[A.mid].y;
+  if (gold && !A.two) { dot = A.star || (A.star = new Path2D()); if (!A.starDone) { starInto(dot, A.pts[0].x, A.pts[0].y, 0.27); A.starDone = true; } }
   if (off > 0 || grow < 1 || moving) {
     const a0 = off, a1 = off + k * grow;
     if (a1 - a0 < 0.04) return null;
@@ -889,17 +983,20 @@ function look(A, idx, now) {
     if (A.two) {
       const [bx2, by2] = headingAt(P, n, d, a0);
       headInto(heads, Q[0].x, Q[0].y, -bx2, -by2);
-    } else { dot = new Path2D(); dot.arc(Q[0].x, Q[0].y, 0.105, 0, TAU); }
+    } else { dot = new Path2D(); if (gold) starInto(dot, Q[0].x, Q[0].y, 0.27); else dot.arc(Q[0].x, Q[0].y, 0.105, 0, TAU); }
     const bp = pointOn(P, n, d, off + (moving && A.end ? k - A.mid : A.mid));
     bx = bp.x; by = bp.y;
   }
   const fx = A.fx || (A.fx = {});
-  fx.stem = stem; fx.heads = heads; fx.dot = dot; fx.hi = hi; fx.col = rgb(col); fx.lw = lw; fx.glow = glow; fx.bx = bx; fx.by = by; fx.badge = grow === 1;
+  fx.stem = stem; fx.heads = heads; fx.dot = dot; fx.hi = hi; fx.col = rgb(col); fx.lw = lw; fx.glow = glow; fx.bx = bx; fx.by = by; fx.badge = grow === 1; fx.gold = gold;
   return fx;
 }
 function paint(c, v, A, fx, now) {
   if (fx.glow > 0) {                                   // a hint is a stroke of highlighter under the ink
     c.globalAlpha = 0.55 + 0.35 * fx.glow; c.strokeStyle = HI_CSS; c.lineWidth = 0.58; c.stroke(fx.hi || fx.stem); c.globalAlpha = 1;
+  }
+  if (fx.gold) {                                       // the gold arrow sits in a wash of its own colour, so it is found at a glance
+    c.globalAlpha = theme.dark ? 0.3 : 0.24; c.strokeStyle = rgb(goldC()); c.lineWidth = Math.max(fx.lw * 3.4, 0.5); c.stroke(fx.stem); c.globalAlpha = 1;
   }
   c.strokeStyle = c.fillStyle = fx.col;
   c.lineWidth = fx.lw; c.stroke(fx.stem);
@@ -940,6 +1037,7 @@ function drawGate(c, g, now) {
 }
 /* a deflector: a short double stroke across the cell, in pencil; it darkens for a moment when an arrow turns on it */
 function drawMirror(c, m, now) {
+  if (m.swing) return drawSwing(c, m, now);
   const e = now - m.hitAt, f = e >= 0 && e < 320 ? Math.sin((Math.PI * e) / 320) : 0;
   const s = m.kind === 1 ? -1 : 1, r = 0.3 * (1 + 0.2 * f), o = 0.058;       // '/' rises to the right, '\' falls
   c.strokeStyle = rgb(blend(theme.softC, theme.inkC, 0.5 + 0.5 * f)); c.lineWidth = 0.062 * (1 + 0.45 * f);
@@ -947,6 +1045,25 @@ function drawMirror(c, m, now) {
   c.moveTo(m.x - r - s * o, m.y - s * r + o); c.lineTo(m.x + r - s * o, m.y + s * r + o);
   c.moveTo(m.x - r + s * o, m.y - s * r - o); c.lineTo(m.x + r + s * o, m.y + s * r - o);
   c.stroke();
+}
+/* a swinging slash: a solid bar of ink on a pin, with a quarter-circle tick showing it can turn; it swings round
+   through a right angle as an arrow passes over it */
+function drawSwing(c, m, now) {
+  const at = k => (k === 1 ? -Math.PI / 4 : Math.PI / 4), e = now - m.flipAt;
+  let a = at(m.kind);
+  if (m.from !== m.kind) {
+    if (e < 0) a = at(m.from);
+    else if (e < 260) { const q = e / 260, s2 = 1 - Math.pow(1 - q, 3) + Math.sin(q * Math.PI) * 0.12; a = at(m.from) + (at(m.kind) - at(m.from)) * s2; }
+  }
+  const r = 0.44, ux = Math.cos(a) * r, uy = Math.sin(a) * r, ink = rgb(theme.inkC), hit = now - m.hitAt, f = hit >= 0 && hit < 320 ? Math.sin((Math.PI * hit) / 320) : 0;
+  c.fillStyle = rgb(blend(theme.boardC, theme.inkC, theme.dark ? 0.1 : 0.06));               // a little disc of shade, so it reads as a thing on the page
+  c.beginPath(); c.arc(m.x, m.y, 0.42, 0, TAU); c.fill();
+  c.strokeStyle = rgb(blend(theme.softC, theme.inkC, 0.25)); c.lineWidth = 0.04;              // the arc it swings through
+  c.beginPath(); c.arc(m.x, m.y, 0.33, at(1) + Math.PI / 2 - 0.3, at(2) + Math.PI / 2 + 0.3, true); c.stroke();
+  c.strokeStyle = ink; c.lineWidth = 0.13 * (1 + 0.3 * f); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(m.x - ux, m.y - uy); c.lineTo(m.x + ux, m.y + uy); c.stroke();
+  c.fillStyle = rgb(theme.boardC); c.beginPath(); c.arc(m.x, m.y, 0.095, 0, TAU); c.fill();
+  c.strokeStyle = ink; c.lineWidth = 0.05; c.stroke();
 }
 /* The puzzle sits on a slightly lighter area of the page, ruled off with one fine pen line. */
 function drawFrame(c, plate, S) {
@@ -1124,7 +1241,7 @@ canvas.addEventListener('pointerdown', e => {
     pressed = pk; pressAt = performance.now(); kick(pk >= 0 ? 420 : 60);
     clearTimeout(holdT);
     if (pk >= 0) holdT = setTimeout(() => {              // held, not tapped: pull the thread from here
-      if (!gest || gest.type !== 'tap' || gest.id !== id || over || !openArrows().includes(pk)) return;
+      if (!gest || gest.type !== 'tap' || gest.id !== id || over || (L && !S3 && L.kind === 'rescue') || !openArrows().includes(pk)) return;
       gest.type = 'pull'; pressed = -1; buzz(14); startPull(pk); kick(60);
     }, 340);
   } else if (ptrs.size === 2) {
@@ -1212,6 +1329,8 @@ const INTROS = {
   gates: { title: 'Seals', text: 'A red seal blocks its lane. It lifts when the arrow carrying the same mark leaves the page.' },
   timers: { title: 'Countdowns', text: 'A numbered arrow has to leave within that many moves. Every arrow you send off counts as one move. Miss it and you lose a heart.' },
   twoway: { title: 'Two-way arrows', text: 'An arrow with a head at each end can leave by either one. Tap near the head you want to lead.' },
+  rescue: { title: 'The gold arrow', text: 'Get the gold arrow off the page. Send off only what stands in its way: the fewer moves you take, the more stars.' },
+  swing: { title: 'Swinging slashes', text: 'A slash on a pin flips, / to \\, each time an arrow passes over it. Now the order matters: the wrong one can leave an arrow with no way out. Undo takes a move back.' },
 };
 let introQueue = [], laterToast = '';
 function queueIntros() {
@@ -1221,6 +1340,8 @@ function queueIntros() {
   if (gates.length && !save.seen.gates) introQueue.push('gates');
   if (arrows.some(A => A.timer > 0) && !save.seen.timers) introQueue.push('timers');
   if (arrows.some(A => A.two) && !save.seen.twoway) introQueue.push('twoway');
+  if (L.kind === 'rescue' && !save.seen.rescue) introQueue.push('rescue');
+  if (L.swing && !save.seen.swing) introQueue.push('swing');
   const my = epoch;
   if (introQueue.length) setTimeout(() => { if (my === epoch) nextIntro(); }, calm ? 50 : 700);
 }
@@ -1239,7 +1360,7 @@ function drawIntroArt(key) {
   const c = cv.getContext('2d'), gw = 7, gh = 3, S = Math.min(r.width / (gw + 0.6), r.height / (gh + 0.6));
   const v = { S, X: (r.width - gw * S) / 2, Y: (r.height - gh * S) / 2, dpr: d };
   const cell = (x, y) => y * gw + x, far = performance.now() + 1e7;
-  const mk = (cells, dir, extra) => makeArrow(Object.assign({ cells: cells.map(q => cell(q[0], q[1])), dir, two: false, dir2: -1, timer: 0 }, extra || {}), 0, gw, -1e9, null);
+  const mk = (cells, dir, extra) => { const A = makeArrow(Object.assign({ cells: cells.map(q => cell(q[0], q[1])), dir, two: false, dir2: -1, timer: 0 }, extra || {}), 0, gw, -1e9, null); if (extra && extra.gold) A.gold = true; return A; };
   let list = [], g = null, deck = null, slash = null;
   if (key === 'cross') {
     list = [mk([[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]], 0), mk([[3, 2], [3, 1], [3, 0]], 3)];
@@ -1253,6 +1374,11 @@ function drawIntroArt(key) {
     g = { x: 4.5, y: 1.5, sym: 0, open: false, openAt: 0, hitAt: -1e9 };
   } else if (key === 'timers') {
     list = [mk([[0, 1], [1, 1], [2, 1], [3, 1]], 0, { timer: 3 }), mk([[5, 2], [5, 1], [5, 0]], 3)];
+  } else if (key === 'rescue') {
+    list = [mk([[0, 1], [1, 1], [2, 1], [3, 1]], 0, { gold: true }), mk([[5, 2], [5, 1], [5, 0]], 3), mk([[6, 0], [6, 1], [6, 2]], 1)];
+  } else if (key === 'swing') {
+    list = [mk([[0, 2], [1, 2], [2, 2]], 0), mk([[6, 0], [6, 1], [6, 2]], 1)];
+    slash = { x: 4.5, y: 2.5, kind: 1, hitAt: -1e9, swing: true, from: 1, flipAt: -1e9 };
   } else {
     list = [mk([[1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [5, 0]], 3, { two: true, dir2: 1 })];
   }
@@ -1284,7 +1410,12 @@ $('hintBtn').addEventListener('click', () => {
   if (over || !L) return;
   audio();
   let a = -1;
-  for (const i of L.order) if (arrows[i].state === 'idle') { a = i; break; }
+  if (L.swing) {                                         // where swings are, the hint works out a way from here, or says there is none
+    const sol = solveSwing(L.w, L.h, arrows, gates, L.bridge, L.mir, L.swing, Uint8Array.from(arrows.map(B => (onBoard(B) ? 1 : 0))), 40000);
+    if (sol === null) { stuckNow(true); return; }
+    if (sol && sol.moves.length) a = sol.moves[0][0];
+  } else if (L.plan) { for (const [i] of L.plan) if (onBoard(arrows[i])) { a = i; break; } }
+  else for (const i of L.order) if (arrows[i].state === 'idle') { a = i; break; }
   if (a < 0) return;
   const A = arrows[a];
   if (laneOf(L.w, L.h, occ, A, 0).hit) {                      // should not happen; fall back to any open arrow
@@ -1303,6 +1434,7 @@ $('hintBtn').addEventListener('click', () => {
   if (dx || dy) camTo({ s: cam.s, x: cam.x + dx, y: cam.y + dy }, 320);
   kick(2700);
 });
+$('undoBtn').addEventListener('click', () => { audio(); undoMove(); });
 $('fitBtn').addEventListener('click', () => { if (S3) zoomAt3(0, 0, 1, false); else if (L) camTo(fitTarget(), 300); });
 
 $('nextBtn').addEventListener('click', () => {
@@ -1562,7 +1694,8 @@ function buildMap(want) {
   const d = el('button', 'daily'); d.type = 'button';
   const dl = el('span', 'daily-l');
   dl.appendChild(el('span', 'daily-k', 'Daily page · ' + dayLabel(t)));
-  dl.appendChild(el('span', 'daily-t', done ? 'Cleared in ' + clock(save.daily.ms) : going ? 'In progress' : 'Ready to play'));
+  const dk = dailySpec(dateNum(t), save.daily.date === t ? save.daily.tier : Math.min(5, Math.floor((save.best - 1) / 10))).kind;
+  dl.appendChild(el('span', 'daily-t', done ? 'Cleared in ' + clock(save.daily.ms) : going ? 'In progress' : ({ rescue: 'Free the gold arrow', swing: 'Swinging slashes' })[dk] || 'Clear the page'));
   const sk = liveStreak();
   dl.appendChild(el('span', 'daily-s', sk > 1 ? sk + ' days in a row' : sk === 1 ? '1 day so far. Come back tomorrow.' : 'Clear it to start a streak'));
   d.appendChild(dl);
@@ -1604,13 +1737,13 @@ function buildMap(want) {
     if (openCh) {
       const grid = el('div', 'nodes');
       for (let n = info.first; n < info.first + 10; n++) {
-        const b = el('button', 'node'); b.type = 'button';
+        const kd = levelSpec(n).kind, b = el('button', 'node' + (kd === 'clear' ? '' : ' k-' + kd)); b.type = 'button';
         const open = n <= save.best, st = save.stars[n] | 0;
         b.appendChild(el('b', '', n));
         const row = el('span', 'st'); row.innerHTML = STAR.repeat(3);
         [...row.children].forEach((s, i) => { if (i >= st) s.classList.add('off'); });
         b.appendChild(row);
-        b.setAttribute('aria-label', 'Level ' + n + (open ? ', ' + st + ' of 3 stars' : ', locked'));
+        b.setAttribute('aria-label', 'Level ' + n + ({ rescue: ', gold arrow', swing: ', swinging slashes', quick: ', quick page' }[kd] || '') + (open ? ', ' + st + ' of 3 stars' : ', locked'));
         if (!open) b.disabled = true;
         if (st > 0) b.classList.add('done');
         if (n === save.level) { b.classList.add('cur'); b.setAttribute('aria-current', 'true'); curNode = b; }
@@ -1717,6 +1850,10 @@ function start(data) {
     save.seen.blocksNews = 1; persist();
     if (save.best > 3 && mode !== 'solid') laterToast = 'New: Paper Blocks, arrows in 3D. Tap the level number to find them.';
     if (laterToast && !save.news && !introQueue.length && $('introSheet').hidden && $('cover').hidden) { showToast(laterToast, 7000); laterToast = ''; }
+  }
+  if (!save.seen.s1News) {                               // the pages learned new tricks
+    save.seen.s1News = 1; persist();
+    if ((save.best | 0) > 4) laterToast = 'New: gold-arrow pages, swinging slashes and Undo. Every chapter now mixes them in.';
   }
   if (!save.seen.volNews) {                              // blocks became volumes: tell someone who has been playing them
     const played = Object.keys(save.blocks || {}).length > 0 || (save.blockBest | 0) > 1;
