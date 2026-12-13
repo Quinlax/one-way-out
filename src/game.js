@@ -193,6 +193,7 @@ let combo = 0, lastGo = 0, over = false, playFrom = 0, banked = 0, epoch = 0;
 let W = 0, H = 0, dpr = 1, view = { x0: 18, y0: 90, x1: 300, y1: 500 };
 const cam = { s: 30, x: 0, y: 0, fit: 30, max: 56, anim: null };
 let VS = { S: 30, X: 0, Y: 0, dpr: 1 };
+let hintWay = null;                                     // the end a hinted two-headed arrow should leave by, where that matters
 let pressed = -1, hint = -1, hintFrom = 0, animUntil = 0, raf = 0, shakeAt = -1e9, shakeDir = 0, winAt = -1, frameNo = 0, marks = [];
 let pull = null, bestPull = 0, holdT = 0, lead = 0, turning = false, pressAt = 0;
 let hist = [], L_board = null;
@@ -464,7 +465,7 @@ function measure() {
 function fitTarget() {
   const b = L.plate, bw = b.x1 - b.x0, bh = b.y1 - b.y0, vw = view.x1 - view.x0, vh = view.y1 - view.y0;
   const s = Math.min(vw / bw, vh / bh, 72);
-  lwNow = clamp(LW * s, 3.3, 8.6) / s;
+  lwNow = clamp(LW * s, s < 16 ? 2.5 : 3.3, 8.6) / s;          // on a big page the line thins a little, so the tangle stays legible
   return { s, x: view.x0 + (vw - bw * s) / 2 - b.x0 * s, y: view.y0 + (vh - bh * s) / 2 - b.y0 * s };
 }
 function clampCam(c) {
@@ -513,7 +514,7 @@ function openLevel(kind, num, run) {
   } else {
     current = num; save.level = num; if (num > save.best) save.best = num;
     spec = levelSpec(num); themeKey = chapterInfo(Math.floor((num - 1) / 10)).theme; runId = 'L' + num;
-    $('tabK').textContent = ({ rescue: 'Gold', swing: 'Swing', quick: 'Quick' })[spec.kind] || 'No.'; $('levelNum').textContent = num;
+    $('tabK').textContent = ({ rescue: 'Gold', swing: 'Swing', quick: 'Quick' })[spec.kind] || (spec.grand ? 'Grand' : 'No.'); $('levelNum').textContent = num;
     $('levelBtn').setAttribute('aria-label', 'Level ' + num + '. Open the contents.');
   }
   setTheme(themeKey);
@@ -534,7 +535,7 @@ function openLevel(kind, num, run) {
   L = { w: G.w, h: G.h, shape: G.shape, style: G.style, mask: G.mask, order: G.order, bridge: G.bridge, mir: G.mir, over: new Uint8Array(G.w * G.h), bridges: [],
         mirrors: [], mirAt: new Map(), plate: plateFor(G.shape, G.w, G.h, G.mask),
         kind: G.kind || 'clear', target: G.kind === 'rescue' ? G.target : -1, par: G.par || 0, plan: G.plan || null, swing: G.swing || null, taps: 0, undo: false,
-        rule: kind === 'level' ? chapterInfo(Math.floor((num - 1) / 10)).rule : '' };
+        rule: kind === 'level' ? chapterInfo(Math.floor((num - 1) / 10)).rule : '', grand: kind === 'level' && !!(spec && spec.grand) };
   if (kind === 'daily') $('tabK').textContent = ({ rescue: 'Gold', swing: 'Swing' })[L.kind] || 'Daily';
   if (kind === 'rush' && L.kind === 'rescue') $('tabK').textContent = 'Gold';
   for (let c = 0; c < G.mir.length; c++) {
@@ -561,7 +562,7 @@ function openLevel(kind, num, run) {
   total = left = arrows.length; hearts = lives; mistakes = 0; moves = 0; lateList = []; combo = 0; lastGo = 0;
   $('hearts').classList.toggle('one', lives === 1);
   if (L.rule === 'nohint') { $('hintBtn').disabled = true; $('hintBtn').textContent = 'No hints'; }
-  over = false; hinted = false; banked = 0; playFrom = 0; hint = -1; winAt = -1; pressed = -1; marks = [];
+  over = false; hinted = false; banked = 0; playFrom = 0; hint = -1; hintWay = null; winAt = -1; pressed = -1; marks = [];
   clearTimeout(holdT); if (pull) clearTimeout(pull.t); pull = null; bestPull = 0; $('pull').hidden = true;
 
   const sig = 'v10:' + L.kind + ':' + L.w + 'x' + L.h + ':' + total;
@@ -593,6 +594,8 @@ function openLevel(kind, num, run) {
   rushHud();
   if (!introQueue.length && !endless()) {
     if (first) {}                                                     // the first pages carry their own tip
+    else if (cam.s < 17 && !save.seen.t_zoom) toastOnce('zoom', 'A big page. Pinch to zoom in and drag to look around. The corners button by Hint brings the whole page back.');
+    else if (L.grand && !save.seen.t_grand) toastOnce('grand', 'A grand page: the biggest of the chapter. Take your time.');
     else if (L.style === 'thread' && L.kind !== 'rescue' && (save.seen.n_pull | 0) < 3) {    // explain the first few, then let the board speak for itself
       save.seen.n_pull = (save.seen.n_pull | 0) + 1; persist();
       showToast('Loose ends. Find an arrow that can move, then hold it to pull the thread.', 5600);
@@ -682,6 +685,8 @@ function tapArrow(i, wx, wy, auto) {
   if (hint === i) hint = -1;
   if (!$('toast').hidden && now - toastAt > 1600) hideToast();      // it has been read; get it off the board
   let end = 0;
+  const way = hintWay && hintWay.i === i ? hintWay.end : -1;
+  hintWay = null;
   if (A.two) {
     // which end the finger was nearer; a tap in the middle (or a pull) takes whichever end is open
     let f = 0.5;
@@ -696,6 +701,8 @@ function tapArrow(i, wx, wy, auto) {
     }
     if (f < 0.34) end = 1;
     else if (f <= 0.66) end = !laneOf(L.w, L.h, occ, A, 0).hit ? 0 : !laneOf(L.w, L.h, occ, A, 1).hit ? 1 : 0;
+    // a hinted arrow on a swing page leaves the way the hint worked out, unless the finger clearly picked an end
+    if (way >= 0 && f >= 0.2 && f <= 0.8 && !laneOf(L.w, L.h, occ, A, way).hit) end = way;
   }
   const ln = laneOf(L.w, L.h, occ, A, end);
   if (ln.hit) bump(A, end, ln, now); else depart(A, end, ln, now);
@@ -1505,6 +1512,7 @@ function pick(px, py) {
   if (!L) return -1;
   const x = (px - cam.x) / cam.s, y = (py - cam.y) / cam.s;
   let best = -1, bd = Math.max(0.8, 24 / cam.s);
+  const near = [];
   for (let i = 0; i < arrows.length; i++) {
     const A = arrows[i];
     if (A.state !== 'idle' || x < A.bb[0] - bd || x > A.bb[2] + bd || y < A.bb[1] - bd || y > A.bb[3] + bd) continue;
@@ -1513,6 +1521,18 @@ function pick(px, py) {
     if (A.two) d = Math.min(d, segDist(x, y, P[0], { x: P[0].x + DX[A.dir2] * 0.42, y: P[0].y + DY[A.dir2] * 0.42 }));
     for (let j = 0; j < A.k && d > 0; j++) d = Math.min(d, segDist(x, y, P[j], P[j + 1]));
     if (d < bd) { bd = d; best = i; }
+    if (d < 0.5 + 22 / cam.s) near.push([i, d]);
+  }
+  /* On a big page a fingertip covers several cells. If the nearest arrow can't move but another one under the
+     same fingertip, almost as near, can, the finger meant that one. */
+  if (best >= 0 && cam.s < 30 && near.length > 1) {
+    const occ2 = occ, blocked = j => { const A = arrows[j], a = laneOf(L.w, L.h, occ2, A, 0).hit; return a && !(A.two && !laneOf(L.w, L.h, occ2, A, 1).hit); };
+    if (blocked(best)) {
+      const lim = bd + Math.min(0.9, 9 / cam.s);
+      let alt = -1, ad = 1e9;
+      for (const [j, d] of near) if (j !== best && d < lim && d < ad && !blocked(j)) { alt = j; ad = d; }
+      if (alt >= 0) return alt;
+    }
   }
   return best;
 }
@@ -1711,9 +1731,16 @@ $('hintBtn').addEventListener('click', () => {
   audio();
   let a = -1;
   if (L.swing) {                                         // where swings are, the hint works out a way from here, or says there is none
-    const sol = solveSwing(L.w, L.h, arrows, gates, L.bridge, L.mir, L.swing, Uint8Array.from(arrows.map(B => (onBoard(B) ? 1 : 0))), 40000);
+    const on = Uint8Array.from(arrows.map(B => (onBoard(B) ? 1 : 0)));
+    let sol = solveSwing(L.w, L.h, arrows, gates, L.bridge, L.mir, L.swing, on, 40000);
+    if (sol === undefined) sol = solveSwing(L.w, L.h, arrows, gates, L.bridge, L.mir, L.swing, on, 250000);
     if (sol === null) { stuckNow(true); return; }
-    if (sol && sol.moves.length) a = sol.moves[0][0];
+    if (sol && sol.moves.length) { a = sol.moves[0][0]; hintWay = { i: a, end: sol.moves[0][1] | 0 }; }
+    else {                                               // too many ways to search: offer a move that turns no slash, which can never hurt
+      const free = arrows.map((B, i) => i).filter(i => arrows[i].state === 'idle' && !laneOf(L.w, L.h, occ, arrows[i], 0).hit);
+      a = free.find(i => { const sp = swingPass(L.w, L.h, L.mir, L.swing, arrows[i], 0); return sp && !sp.length; });
+      if (a === undefined) a = free.length ? free[0] : -1;
+    }
   } else if (L.plan) { for (const [i] of L.plan) if (onBoard(arrows[i])) { a = i; break; } }
   else for (const i of L.order) if (arrows[i].state === 'idle') { a = i; break; }
   if (a < 0) return;

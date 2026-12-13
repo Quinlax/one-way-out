@@ -59,6 +59,17 @@ const PICS = [
   { key: 'plane', name: 'Paper plane', a: 0.86, sym: 0, f: (u, v) => inTri(u, v, -1, -0.2, 1, -1, -0.12, 0.3) || inTri(u, v, -0.12, 0.3, 1, -1, 0.3, 1) },
   { key: 'house', name: 'House', a: 1.02, sym: 1, f: (u, v) => inTri(u, v, 0, -1, -1.02, -0.08, 1.02, -0.08) || (Math.abs(u) <= 0.74 && v >= -0.1) },
   { key: 'bottle', name: 'Ink bottle', a: 1.28, sym: 1, f: (u, v) => (v <= -0.68 && Math.abs(u) <= 0.5) || (v > -0.68 && v <= -0.3 && Math.abs(u) <= 0.34) || (v > -0.3 && Math.pow(Math.abs(u) / 0.96, 4) + Math.pow(Math.abs(v - 0.35) / 0.66, 4) <= 1) },
+  { key: 'apple', name: 'Apple', a: 1.05, sym: 1, f: (u, v) => (inDisc(u, v, -0.4, 0.12, 0.62) || inDisc(u, v, 0.4, 0.12, 0.62) || inDisc(u, v, 0, 0.34, 0.62)) && !inDisc(u, v, 0, -0.62, 0.2) || (Math.abs(u) <= 0.07 && v < -0.4 && v > -0.95) },
+  { key: 'umbrella', name: 'Umbrella', a: 1.15, sym: 0, f: (u, v) => (v <= 0.02 && inDisc(u, v, 0, 0.08, 1) && !(v > -0.14 && (inDisc(u, v, -0.5, 0.08, 0.2) || inDisc(u, v, 0.5, 0.08, 0.2)))) ||
+      (Math.abs(u) <= 0.1 && v > 0 && v < 0.8) || (v >= 0.62 && u <= 0.1 && inDisc(u, v, -0.24, 0.66, 0.34) && !inDisc(u, v, -0.24, 0.66, 0.15) && v >= 0.66) },
+  { key: 'crown', name: 'Crown', a: 0.78, sym: 1, f: (u, v) => (v >= 0.2 && v <= 1 && Math.abs(u) <= 0.94) || inTri(u, v, -1, 0.3, -0.62, 0.3, -0.84, -0.78) || inTri(u, v, -0.52, 0.3, 0.52, 0.3, 0, -1) || inTri(u, v, 1, 0.3, 0.62, 0.3, 0.84, -0.78) },
+  { key: 'rocket', name: 'Rocket', a: 1.55, sym: 1, f: (u, v) => { const au = Math.abs(u);
+      if (inDisc(u, v, 0, -0.12, 0.15)) return false;                                            // the porthole
+      return (v >= -1 && v < -0.35 && au <= 0.36 * Math.sqrt((v + 1) / 0.65)) || (v >= -0.35 && v <= 0.6 && au <= 0.36) ||
+             (v >= 0.2 && v <= 0.9 && au > 0.3 && au <= 0.36 + (v - 0.2) * 0.85) || (v > 0.6 && v <= 1 && au <= 0.2); } },
+  { key: 'bell', name: 'Bell', a: 1.1, sym: 1, f: (u, v) => (v >= -0.72 && v <= 0.62 && Math.abs(u) <= 0.36 + 0.5 * Math.pow((v + 0.72) / 1.34, 1.6)) || (v > 0.62 && v <= 0.76 && Math.abs(u) <= 0.98) || inDisc(u, v, 0, 0.86, 0.15) || inDisc(u, v, 0, -0.82, 0.16) },
+  { key: 'cup', name: 'Teacup', a: 0.8, sym: 0, f: (u, v) => (v >= -0.62 && v <= 0.56 && u >= -0.92 && u <= 0.46 && Math.abs(u + 0.23) <= 0.69 - Math.max(0, v) * 0.32) ||
+      (u > 0.38 && inDisc(u, v, 0.5, -0.12, 0.42) && !inDisc(u, v, 0.5, -0.12, 0.2)) || (v >= 0.7 && v <= 0.94 && u >= -1 && u <= 0.62) },
   { key: 'tree', name: 'Tree', a: 1.32, sym: 1, f: (u, v) => Math.pow(u / 0.96, 2) + Math.pow((v + 0.32) / 0.68, 2) <= 1 || (Math.abs(u) <= 0.17 && v > 0.2) },
 ];
 for (const P of PICS) {
@@ -66,9 +77,10 @@ for (const P of PICS) {
   for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (P.f(((x + 0.5) / 40) * 2 - 1, ((y + 0.5) / 40) * 2 - 1)) hit++;
   SHAPES[P.key] = P.f; SHAPE_INFO[P.key] = { a: P.a, f: hit / 1600, pic: P };
 }
-const FIRST = [[4, 5], [5, 6], [6, 7], [6, 8], [7, 9], [7, 10], [8, 11], [9, 12], [9, 13], [10, 14]];
+const FIRST = [[4, 5], [5, 7], [6, 8], [7, 10], [8, 11], [8, 11], [9, 13], [10, 14], [11, 16], [13, 19]];
 /* How each board is composed: scatter = loose mix, thread = almost everything pinned behind one loose end,
    spiral / trunks / weave = built around those figures, mirror / turn = symmetric. */
+const WAVE = [0, 1, -2, 2, 1, 3, -1, 2, 4, 6];        // size offsets across a chapter's ten pages
 const FIRST_STYLES = ['scatter', 'scatter', 'thread', 'mirror', 'spiral', 'trunks', 'mirror', 'thread', 'turn', 'mirror'];
 const STYLE_CYCLE = ['scatter', 'mirror', 'thread', 'spiral', 'turn', 'weave', 'scatter', 'trunks', 'thread', 'mirror'];
 /* What each page of a chapter asks of you, so that no two pages in a row feel alike: clear the page, free the gold
@@ -109,8 +121,8 @@ function chapterInfo(c) {
 function sizeFor(shape, w, h) {
   if (shape === 'panel') return [w, h];
   const s = SHAPE_INFO[shape];
-  let sw = clampN(Math.round(Math.sqrt((w * h * 0.85) / (s.f * s.a))), s.pic ? 13 : 7, s.pic ? 18 : 17);
-  if (sw * s.a > 25) sw = Math.floor(25 / s.a);             // tall pictures still have to fit a phone
+  let sw = clampN(Math.round(Math.sqrt((w * h * 0.85) / (s.f * s.a))), s.pic ? 13 : 7, 26);
+  if (sw * s.a > 38) sw = Math.floor(38 / s.a);             // tall pictures still have to fit a phone
   return [sw, Math.round(sw * s.a)];
 }
 function withStyle(spec) {
@@ -124,11 +136,13 @@ function withStyle(spec) {
 }
 
 /* which picture, if any, sits on page i of chapter c; and the first level each picture turns up on */
+/* the first chapter ends on a picture; after that pictures sit on pages 5 and 9, and page 10 is the chapter's grand page */
 function picIndex(c, i) {
-  if (i === 9) return (c * 2) % PICS.length;
-  return i === 4 && c > 0 ? (c * 2 - 1) % PICS.length : -1;
+  if (c === 0) return i === 9 ? 0 : -1;
+  return i === 4 ? (c * 2 - 1) % PICS.length : i === 8 ? (c * 2) % PICS.length : -1;
 }
-const picLevel = k => (k === 0 ? 10 : Math.ceil(k / 2) * 10 + (k % 2 ? 5 : 10));
+const picLevel = k => (k === 0 ? 10 : k % 2 ? Math.ceil(k / 2) * 10 + 5 : (k / 2) * 10 + 9);
+const GRAND_STYLES = ['spiral', 'weave', 'thread', 'trunks', 'scatter', 'spiral', 'thread', 'weave'];
 
 function levelSpec(level) {
   const r = rngFrom(level * 7919 + 13);
@@ -138,22 +152,29 @@ function levelSpec(level) {
   let w, h;
   if (c === 0) { [w, h] = FIRST[kind === 'quick' ? i - 2 : i]; }
   else {
-    w = Math.min(15, Math.round(9.6 + 0.9 * Math.min(c, 7) + i * 0.22)) + (boss || c % 8 === 6 ? 1 : 0);       // never more columns than read well at phone width
-    if (c >= 8 && kind === 'clear') w = [10, 12, 14, 12, 15, 13, 11, 14, 16, 15][i] + (mech === 'grand' ? 2 : 0);      // a wave of sizes, not a plateau
-    if (kind === 'quick') w = Math.min(9, 7 + Math.floor(c / 3));
-    else if (kind === 'swing') w = Math.max(9, w - 2);
-    else if (i === 8) w = Math.min(16, w + 1);
-    h = Math.round(w * 1.42);
+    // Pages keep growing through the book: each chapter swells in a wave and ends on its biggest page.
+    const base = Math.min(24, 13 + 1.4 * c) + (mech === 'grand' ? 2 : 0);
+    w = Math.round(base + WAVE[i]);
+    if (kind === 'quick') w = Math.min(14, 9 + Math.floor(c / 2));
+    else if (kind === 'swing') w = Math.min(16, Math.round(base - 2 + WAVE[i] * 0.4));       // the swing solver has to search every page
+    else if (kind === 'rescue') w = Math.round(base + WAVE[i] * 0.6);
+    w = clampN(w, 9, 29);
+    h = Math.round(w * 1.6);                               // as tall as a phone screen allows, so cells stay as big as they can
   }
   let shape = 'panel';
-  const pk = picIndex(c, i), pic = pk < 0 ? null : PICS[pk];       // picture pages: one to end the first chapter, then two a chapter
+  const grand = c > 0 && i === 9;
+  if (grand) { w = Math.min(28, w); h = Math.round(w * 1.6); }
+  const pk = picIndex(c, i), pic = pk < 0 ? null : PICS[pk];
+  if (pic && kind === 'swing') kind = 'clear';             // a picture page is never a swing page: its size would outgrow the swing search       // picture pages: one to end the first chapter, then two a chapter
   if (pic) shape = pic.key;
-  else if (level >= 7 && kind === 'clear' && (i === 1 || i === 7 || (c === 0 && i === 6) || (mech === 'knots' && i === 5))) shape = SHAPE_CYCLE[(c * 2 + (i === 7 ? 1 : i === 5 ? 3 : 0)) % SHAPE_CYCLE.length];
+  else if (!grand && level >= 7 && (kind === 'clear' || (kind === 'rescue' && c > 0)) && (i === 1 || i === 7 || (c > 0 && i === 3) || (c === 0 && i === 6) || (mech === 'knots' && i === 5)))
+    shape = SHAPE_CYCLE[(c * 3 + (i === 7 ? 1 : i === 3 ? 2 : i === 5 ? 4 : 0)) % SHAPE_CYCLE.length];
   [w, h] = sizeFor(shape, w, h);
   const tier = c >= 8 ? 7 : c, cells = w * h * SHAPE_INFO[shape].f;
   const spec = { w, h, shape, style: pic ? (pic.sym ? 'mirror' : c % 2 ? 'thread' : 'scatter') : c === 0 ? FIRST_STYLES[i] : STYLE_CYCLE[(i + c * 3) % 10],
-    maxLen: level <= 2 ? 4 : c % 8 === 7 ? 16 : clampN(5 + Math.floor(level / 5), 6, 11), minLen: level <= 2 ? 2 : level <= 5 ? 3 : 4, free: level <= 10 ? 0.3 : Math.max(0.1, 0.25 - 0.03 * c), cross: 0, mirrors: 0, gates: 0, timers: 0, twoway: 0, slack: 4, seed: level * 100003 };
-  spec.kind = kind;
+    maxLen: level <= 2 ? 4 : c === 0 ? clampN(4 + Math.floor(level / 2), 5, 10) : clampN(Math.round(w * (c % 8 === 7 ? 0.95 : 0.72)), 9, 24), minLen: level <= 2 ? 2 : level <= 5 ? 3 : 4, free: level <= 10 ? 0.3 : Math.max(0.1, 0.25 - 0.03 * c), cross: 0, mirrors: 0, gates: 0, timers: 0, twoway: 0, slack: 4, seed: level * 100003 };
+  spec.kind = kind; spec.grand = grand;
+  if (grand && kind === 'clear') { spec.style = GRAND_STYLES[c % GRAND_STYLES.length]; if (spec.style === 'weave' && !(spec.cross > 0)) spec.style = 'thread'; }
   if (level <= 2) spec.gentle = true;
   if (tier >= 1) spec.cross = tier === 1 ? 0.22 + 0.02 * i : 0.1 + r() * 0.16;
   if (tier === 2) spec.mirrors = clampN(Math.round(cells * 0.03) + Math.floor(i / 3), 2, 10);
@@ -168,7 +189,7 @@ function levelSpec(level) {
   if (mech === 'mirrors') { spec.mirrors = clampN(Math.round(cells * 0.065), 6, 16); spec.cross = 0.08; spec.timers = Math.min(spec.timers, 1); spec.gates = Math.min(spec.gates, 1); if (kind === 'clear' && !pic) spec.style = i % 2 ? 'turn' : 'mirror'; }
   if (mech === 'knots') { spec.cross = 0.5; spec.timers = Math.min(spec.timers, 1); if (kind === 'clear' && !pic) spec.style = i % 3 === 2 ? 'trunks' : 'weave'; }
   if (ch.rule === 'onelife') { spec.timers = Math.min(spec.timers, 2); spec.slack = 4; }
-  if (mech === 'grand') spec.maxLen = 14;
+  if (mech === 'grand') spec.maxLen = clampN(Math.round(w * 0.9), 14, 26);
   if (kind === 'rescue') {                                 // how deep the gold arrow is buried
     const lo = c === 0 ? 3 : Math.min(8, 4 + Math.floor(c / 2) + (i === 6 ? 1 : 0));
     spec.par = [lo, lo + (c === 0 ? (i < 6 ? 1 : 2) : 3)]; spec.timers = 0;
@@ -185,16 +206,16 @@ function levelSpec(level) {
 /* tier = how many chapters' rules the player has met (0..5) */
 function dailySpec(dateInt, tier) {
   const r = rngFrom(dateInt * 31 + 7);
-  let w = 11 + Math.floor(r() * 3), h = Math.round(w * 1.42), shape = 'panel';
+  let w = 15 + Math.floor(r() * 4) + Math.min(3, tier), h = Math.round(w * 1.6), shape = 'panel';
   if (r() < 0.6) shape = SHAPE_CYCLE[Math.floor(r() * SHAPE_CYCLE.length)];
   [w, h] = sizeFor(shape, w, h);
   const style = STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)];
-  const sp = withStyle({ w, h, shape, style, maxLen: 11, minLen: 4, free: 0.12, cross: tier >= 1 ? 0.2 : 0, mirrors: tier >= 2 ? Math.round(w * h * SHAPE_INFO[shape].f * 0.018) : 0,
+  const sp = withStyle({ w, h, shape, style, maxLen: clampN(Math.round(w * 0.75), 11, 18), minLen: 4, free: 0.12, cross: tier >= 1 ? 0.2 : 0, mirrors: tier >= 2 ? Math.round(w * h * SHAPE_INFO[shape].f * 0.018) : 0,
                      gates: tier >= 3 ? 2 : 0, timers: tier >= 4 ? 2 : 0, twoway: tier >= 5 ? 0.15 : 0, slack: 3, seed: dateInt * 7 + tier });
   const k = dateInt % 3;                                   // the daily page takes turns: clear it, free the gold arrow, swing
   sp.kind = k === 1 ? 'rescue' : k === 2 && tier >= 2 ? 'swing' : 'clear';
   if (sp.kind === 'rescue') { sp.par = [5, 9]; sp.timers = 0; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
-  if (sp.kind === 'swing') { sp.timers = 0; sp.gates = Math.min(sp.gates, 1); sp.mirrors = Math.max(sp.mirrors, 6); sp.swings = 2; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
+  if (sp.kind === 'swing') { sp.w = Math.min(sp.w, 16); sp.h = Math.round(sp.w * 1.6); if (sp.shape !== 'panel') { sp.shape = 'panel'; } sp.timers = 0; sp.gates = Math.min(sp.gates, 1); sp.mirrors = Math.max(sp.mirrors, 6); sp.swings = 2; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
   return sp;
 }
 
@@ -1182,11 +1203,11 @@ function rushSpec(k, seed, tier) {
   return sp;
 }
 function zenSpec(k, seed, tier) {
-  const r = rngFrom(seed + k * 4421), w = 9 + Math.floor(r() * 5);
+  const r = rngFrom(seed + k * 4421), w = 12 + Math.floor(r() * 6) + Math.min(4, tier);
   let shape = 'panel';
   if (r() < 0.4) shape = SHAPE_CYCLE[Math.floor(r() * SHAPE_CYCLE.length)];
   const [sw, sh] = sizeFor(shape, w, Math.round(w * 1.42));
-  const sp = withStyle({ w: sw, h: sh, shape, style: STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)], maxLen: 10, minLen: 4, free: 0.2, cross: tier >= 1 ? 0.2 : 0,
+  const sp = withStyle({ w: sw, h: sh, shape, style: STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)], maxLen: clampN(Math.round(sw * 0.75), 10, 18), minLen: 4, free: 0.2, cross: tier >= 1 ? 0.2 : 0,
                          mirrors: tier >= 2 ? Math.round(sw * sh * 0.02) : 0, gates: tier >= 3 ? 1 : 0, timers: 0, twoway: tier >= 5 ? 0.12 : 0, slack: 4, seed: seed + k * 7717 });
   sp.kind = 'clear';
   return sp;
