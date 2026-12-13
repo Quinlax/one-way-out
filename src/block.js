@@ -42,7 +42,7 @@ const VIEWS3 = (() => {
 const HOME3 = () => m3mul(TILT3, [1, 0, 0, 0, 0, 1, 0, -1, 0]);              // z up, with the top, the front and the right side showing
 /* Flat shapes (a heart, a star, a gate) arrive facing you, so you see what they are; round ones with a hole or a hollow
    (a donut, a cup, a ziggurat) arrive seen from higher up. Everything else comes corner on. */
-const FRONT3 = new Set(['heart3', 'star3', 'gate', 'ushape', 'hshape', 'cross', 'arch', 'tee', 'windmill', 'ship', 'teapot', 'whale']), ABOVE3 = new Set(['donut', 'cup3', 'zig', 'ring']);
+const FRONT3 = new Set(['heart3', 'star3', 'gate', 'ushape', 'hshape', 'cross', 'arch', 'tee', 'windmill', 'ship', 'teapot', 'whale', 'cup3']), ABOVE3 = new Set(['donut', 'zig', 'ring']);
 const homeFor3 = shape => FRONT3.has(shape) ? m3mul(m3mul(rotX3(0.3), rotY3(-0.42)), [1, 0, 0, 0, 0, 1, 0, -1, 0])
                        : ABOVE3.has(shape) ? m3mul(m3mul(rotX3(0.92), rotY3(-0.5)), [1, 0, 0, 0, 0, 1, 0, -1, 0]) : HOME3();
 const near3 = (A, B) => A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3] + A[4] * B[4] + A[5] * B[5] + A[6] * B[6] + A[7] * B[7] + A[8] * B[8];
