@@ -1905,7 +1905,7 @@ function icon3(shape, X, Y, Z, th, w, h) {
 }
 /* The blocks are bound in volumes: nine blocks that teach one idea, and a monument to finish on. */
 function buildBlocks(box) {
-  const best = clamp(save.blockBest | 0, 1, 9999), card = el('section', 'chap blocks'), NV = VOLUMES3.length;
+  const best = clamp(save.blockBest | 0, 1, 9999), card = el('section', 'chap blocks');
   card.style.setProperty('--c-ink', THEMES.black.ink); card.style.setProperty('--c-paper', '#F3EFE6');
   const head = el('div', 'chap-h'), hl = el('div');
   hl.appendChild(el('p', 'chap-k', 'In three dimensions'));
@@ -1940,12 +1940,12 @@ function buildBlocks(box) {
   const stars = (st, cls) => { const row = el('span', cls); row.innerHTML = STAR.repeat(3); [...row.children].forEach((x, i) => { if (i >= st) x.classList.add('off'); }); return row; };
   const vAt = Math.floor((Math.max(best, save.block | 0, 1) - 1) / 10);          // the volume being worked on
   for (let v = 0; v <= vAt + 1; v++) {
-    const vol = VOLUMES3[v % NV], lap = Math.floor(v / NV), spec = solidSpec(v * 10 + 1), th = THEMES[spec.theme] || THEMES.black, shut = v > vAt;
+    const vol = volume3(v), spec = solidSpec(v * 10 + 1), th = THEMES[spec.theme] || THEMES.black, shut = v > vAt;
     const sec = el('section', 'chap vol' + (th.dark || th.grain ? ' night' : '') + (shut ? ' shut' : ''));
     sec.style.setProperty('--c-ink', th.ink); sec.style.setProperty('--c-paper', th.dark || th.grain ? th.paper : '#F3EFE6');
     const vh = el('div', 'chap-h'), vl = el('div');
     vl.appendChild(el('p', 'chap-k', 'Volume ' + (v + 1)));
-    vl.appendChild(el('h3', '', vol.name + (lap < ROMAN.length ? ROMAN[lap] : ' ' + (lap + 1))));
+    vl.appendChild(el('h3', '', vol.name));
     vh.appendChild(vl);
     let vs = 0;
     for (let k = 1; k <= 10; k++) vs += save.blocks[v * 10 + k] | 0;
@@ -1985,12 +1985,7 @@ function buildBlocks(box) {
     }
     box.appendChild(sec);
   }
-  if (vAt + 2 < NV) {
-    const rest = [];
-    for (let v = vAt + 2; v < NV; v++) rest.push(VOLUMES3[v].name);
-    const more = el('p', 'vol-more', 'Then ' + rest.join(', ') + '.');
-    box.appendChild(more);
-  }
+  box.appendChild(el('p', 'vol-more', 'Then ' + volume3(vAt + 2).name + ', ' + volume3(vAt + 3).name + ', and more.'));
   return cur;
 }
 /* The contents are in four parts, so nothing is a long scroll away: the pages, the blocks, today's two, and what has been earned. */

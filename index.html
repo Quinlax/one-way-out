@@ -1759,7 +1759,101 @@ const SHAPES3 = {
   ring: (x, y, z, X, Y, Z) => { const a = X >= 6 ? 2 : 1; return !(x >= a && x < X - a && z >= a && z < Z - a); },
   arch: (x, y, z, X, Y, Z) => { const a = Math.max(1, Math.floor(X / 3)); return z >= Z - Math.ceil(Z / 3) || x < a || x >= X - a; },
   tee: (x, y, z, X, Y, Z) => { const a = Math.max(1, Math.floor(X / 3)); return z >= Z - Math.ceil(Z / 3) || (x >= a && x < X - a); },
+  // more shapes for ordinary blocks; z is height, (cx, cy) the middle of the floor
+  menger: (x, y, z, X, Y, Z) => { const m = (t, T) => t >= Math.floor(T / 3) && t < T - Math.floor(T / 3); return (m(x, X) ? 1 : 0) + (m(y, Y) ? 1 : 0) + (m(z, Z) ? 1 : 0) < 2; },
+  zig: (x, y, z, X, Y, Z) => Math.min(x, y, X - 1 - x, Y - 1 - y) >= z * Math.max(1, Math.floor(Math.min(X, Y) / (2 * Z + 1))),
+  tower: (x, y, z, X, Y) => Math.pow((x - (X - 1) / 2) / (X / 2), 2) + Math.pow((y - (Y - 1) / 2) / (Y / 2), 2) <= 1,
+  ball: (x, y, z, X, Y, Z) => Math.pow((x - (X - 1) / 2) / (X / 2), 2) + Math.pow((y - (Y - 1) / 2) / (Y / 2), 2) + Math.pow((z - (Z - 1) / 2) / (Z / 2), 2) <= 1,
+  donut: (x, y, z, X, Y, Z) => { const r = Z / 2, R = X / 2 - r, d = Math.hypot(x - (X - 1) / 2, (y - (Y - 1) / 2) * (X / Y)); return Math.pow(d - R, 2) + Math.pow(z - (Z - 1) / 2, 2) <= r * r; },
+  jack: (x, y, z, X, Y, Z) => { const t = Math.max(2, Math.round(X / 3)), c = (u, U) => Math.abs(u - (U - 1) / 2) < t / 2; return (c(x, X) && c(y, Y)) || (c(y, Y) && c(z, Z)) || (c(x, X) && c(z, Z)); },
+  house: (x, y, z, X, Y, Z) => { const b = Math.ceil(Z * 0.5); return z < b || Math.abs(y - (Y - 1) / 2) + 0.5 <= ((Z - z) * (Y / 2)) / (Z - b); },
+  glass: (x, y, z, X, Y, Z) => Math.hypot(x - (X - 1) / 2, y - (Y - 1) / 2) <= (X / 2) * (0.3 + 0.7 * Math.abs(z - (Z - 1) / 2) / (Z / 2)),
+  heart3: (x, y, z, X, Y, Z) => { const u = ((x - (X - 1) / 2) / (X / 2)) * 1.2, v = ((z - (Z - 1) / 2) / (Z / 2)) * 1.12 + 0.12, q = u * u + v * v - 1; return q * q * q - u * u * v * v * v <= 0; },
+  star3: (x, y, z, X, Y, Z) => { const u = (x - (X - 1) / 2) / (X / 2), v = ((z - (Z - 1) / 2) / (Z / 2)) * 0.98 - 0.12, r = Math.hypot(u, v), n = Math.PI / 5, m = ((Math.atan2(u, v) % (2 * n)) + 2 * n) % (2 * n), t = m <= n ? m : 2 * n - m;
+    return r <= (0.5 * Math.sin(n)) / (0.5 * Math.sin(n - t) + Math.sin(t)); },
+  table: (x, y, z, X, Y, Z) => { const top = Z >= 6 ? 2 : 1, ex = Math.min(x, X - 1 - x), ey = Math.min(y, Y - 1 - y); return z >= Z - top || (ex < 2 && ey < 2); },
+  snow: (x, y, z, X, Y, Z) => { const cx = (X - 1) / 2, cy = (Y - 1) / 2, r1 = X / 2, r2 = r1 * 0.72, r3 = r1 * 0.5, z1 = r1 - 0.5, z2 = z1 + r1 + r2 - 1.2, z3 = z2 + r2 + r3 - 1;
+    const b = (zc, r) => Math.pow(x - cx, 2) + Math.pow(y - cy, 2) + Math.pow(z - zc, 2) <= r * r; return b(z1, r1) || b(z2, r2) || b(z3, r3); },
+  shroom: (x, y, z, X, Y, Z) => { const cx = (X - 1) / 2, cy = (Y - 1) / 2, d = Math.hypot(x - cx, y - cy), cap = Math.floor(Z * 0.45);
+    return z < cap ? d <= Math.max(1.2, X * 0.2) : Math.pow(d / (X / 2), 2) + Math.pow((z - cap + 0.5) / (Z - cap), 2) <= 1; },
+  cone: (x, y, z, X, Y, Z) => Math.hypot(x - (X - 1) / 2, y - (Y - 1) / 2) <= (X / 2) * (1 - z / Z) + 0.35,
+  octa: (x, y, z, X, Y, Z) => Math.abs(x - (X - 1) / 2) / (X / 2) + Math.abs(y - (Y - 1) / 2) / (Y / 2) + Math.abs(z - (Z - 1) / 2) / (Z / 2) <= 1.05,
+  gate: (x, y, z, X, Y, Z) => { const a = Math.max(1, Math.round(X / 6)); return z >= Z - 2 || ((x >= a && x < a + 2) || (x < X - a && x >= X - a - 2)); },     // no second beam: the slot under it would hide arrows
+  ushape: (x, y, z, X, Y, Z) => !(x >= Math.floor(X / 3) && x < X - Math.floor(X / 3) && z >= Math.ceil(Z / 3)),
+  hshape: (x, y, z, X, Y, Z) => !(x >= Math.floor(X / 3) && x < X - Math.floor(X / 3) && (z < Math.floor(Z / 3) || z >= Z - Math.floor(Z / 3))),
+  cup3: (x, y, z, X, Y, Z) => { const cy = (Y - 1) / 2, R = Y / 2, cx = R - 0.5, d = Math.hypot(x - cx, y - cy);
+    if (d <= R) return z < Z - 1 || d >= R - 1.6;                              // solid, with a shallow dish on top: a deep inside would hide its arrows
+    return x > cx + R - 0.5 && Math.abs(y - cy) < 1 && Math.pow(x - (cx + R), 2) + Math.pow(z - (Z - 1) / 2, 2) <= Math.pow(Z * 0.36, 2) && Math.pow(x - (cx + R), 2) + Math.pow(z - (Z - 1) / 2, 2) >= Math.pow(Z * 0.36 - 1.6, 2); },
+  chair: (x, y, z, X, Y, Z) => { const seat = Math.floor(Z * 0.45), ex = Math.min(x, X - 1 - x), ey = Math.min(y, Y - 1 - y);
+    return (z >= seat && z < seat + 2) || (y < 2 && z >= seat) || (z < seat && ex < 2 && ey < 2); },
   // monuments: big sculptures built from cubes
+  temple: (x, y, z, X, Y, Z) => {
+    const ex = Math.min(x, X - 1 - x), ey = Math.min(y, Y - 1 - y), roof = Z - 3, ent = roof - 2;
+    if (z === 0) return true;                                                // the lower step
+    if (z === 1) return ex >= 1 && ey >= 1;                                  // the upper step
+    if (z < ent) {                                                           // the columns, round, on a ring round the cella
+      if (ex >= 4 && ey >= 4) return ex >= 5 && ey >= 5 ? false : true;      // the cella's walls
+      const cxm = ((x - 2) % 3 + 3) % 3, cym = ((y - 2) % 3 + 3) % 3;
+      return (ex === 2 || ey === 2) && ex >= 2 && ey >= 2 && (ex === 2 ? cym === 0 : cxm === 0);
+    }
+    if (z < roof) return ex >= 1 && ey >= 1;                                 // the entablature
+    return ex >= 1 && Math.abs(y - (Y - 1) / 2) + 0.5 <= ((Z - z) * ((Y - 2) / 2)) / 3;     // the gable roof
+  },
+  ship: (x, y, z, X, Y, Z) => {
+    const cy = (Y - 1) / 2, deck = 5, mx = Math.round(X * 0.45), u = x / (X - 1);
+    if (z < deck) {                                                          // the hull: narrower low down, pointed at the bow
+      const half = (Y / 2) * (0.55 + 0.45 * (z / deck)) * Math.min(1, (1 - u) / 0.28) * Math.min(1, (u + 0.08) / 0.12);
+      return Math.abs(y - cy) + 0.5 <= half;
+    }
+    if (z === deck) return x < 4 && Math.abs(y - cy) <= Y / 2 - 1.5;         // the stern cabin
+    if (Math.hypot(x - mx, y - cy) <= 0.9) return z < Z - 1;                 // the mast
+    const sail = Math.abs(y - cy) < 1 && z >= deck + 2 && z <= Z - 3, w = (Z - 2 - z) * 0.55 + 2;
+    return sail && x > mx && x <= mx + w;                                    // the sail, swelling towards the boom
+  },
+  rocket: (x, y, z, X, Y, Z) => {
+    const cx = (X - 1) / 2, cy = (Y - 1) / 2, r = Math.hypot(x - cx, y - cy), R = X / 2 - 2.2, body = Math.floor(Z * 0.7);
+    if (z < 3) return r <= R * 0.6;                                          // the nozzle
+    if (z < 9 && (Math.abs(x - cx) < 1 || Math.abs(y - cy) < 1) && r <= X / 2 - 0.3 - Math.max(0, z - 6) * 0.6) return true;      // four fins
+    if (z < body) return r <= R && !(z >= body - 6 && z <= body - 4 && r > R - 1 && Math.abs(y - cy) < 1.2 && x > cx);           // the body, with a porthole
+    return r <= R * Math.sqrt(Math.max(0, 1 - (z - body) / (Z - body))) + 0.2;                                                    // the nose
+  },
+  windmill: (x, y0, z, X, Y, Z) => {
+    const y = Y - 1 - y0;                                                    // the sails face the way the block arrives
+    const cx = (X - 1) / 2, cy = Y - 5.5, hub = Z - 8, r = Math.hypot(x - cx, y - cy);
+    if (Math.abs(x - cx) <= 1 && Math.abs(z - hub) <= 1 && y >= 1 && y <= cy) return true;           // the axle, holding the sails to the tower
+    if (z < hub + 2 && y >= 2) return r <= 4.6 - (z / hub) * 1.6;            // the tower, tapering
+    if (z >= hub + 2 && z < hub + 4 && y >= 2) return r <= 3.4;              // the cap
+    if (y >= 1 && y <= 2) {                                                  // the sails, a cross turned a little
+      const u = x - cx, v = z - hub;
+      const arm = (p, q) => Math.abs(p) <= 7.8 && (Math.abs(q) <= 0.8 || (Math.abs(p) >= 2.5 && q >= 0.4 && q <= 2.8));
+      return arm(u, v) || arm(v, -u);
+    }
+    return false;
+  },
+  tortoise: (x, y, z, X, Y, Z) => {
+    const cx = X * 0.46, cy = (Y - 1) / 2, sx = X * 0.33, sy = Y * 0.45;
+    const shell = Math.pow((x - cx) / sx, 2) + Math.pow((y - cy) / sy, 2) + Math.pow((z - 2) / (Z - 2.5), 2) <= 1 && z >= 2;
+    if (shell) return true;
+    if (z < 2 && Math.pow((x - cx) / (sx * 0.9), 2) + Math.pow((y - cy) / (sy * 0.85), 2) <= 1) return true;   // the plastron
+    for (const [lx, ly] of [[cx - sx * 0.62, cy - sy * 0.78], [cx + sx * 0.62, cy - sy * 0.78], [cx - sx * 0.62, cy + sy * 0.78], [cx + sx * 0.62, cy + sy * 0.78]])
+      if (z < 3 && Math.hypot(x - lx, y - ly) <= 1.7) return true;           // the legs
+    const hx = X - 3.2;
+    if (Math.pow((x - hx) / 2.4, 2) + Math.pow((y - cy) / 1.8, 2) + Math.pow((z - 2.5) / 1.8, 2) <= 1) return true;      // the head
+    if (x > cx + sx - 1 && x < hx && Math.abs(y - cy) <= 1 && z >= 1 && z <= 3) return true;                            // the neck
+    return x < cx - sx + 1 && x >= 1 && Math.abs(y - cy) <= 0.6 && z === 1;                                              // the tail
+  },
+  teapot: (x, y, z, X, Y, Z) => {
+    const cx = (X - 1) / 2, cy = (Y - 1) / 2, rb = Y / 2, bz = Z * 0.42;
+    if (Math.pow((x - cx) / rb, 2) + Math.pow((y - cy) / rb, 2) + Math.pow((z - bz) / (Z * 0.42), 2) <= 1) return true;     // the body
+    if (z >= Z - 3 && Math.hypot(x - cx, y - cy) <= (z === Z - 1 ? 1.2 : rb * 0.45)) return true;                         // the lid and knob
+    if (Math.abs(y - cy) < 1.1) {
+      const t = (x - (cx + rb - 1)) / (X - 1 - (cx + rb - 1));                  // the spout, rising to the right
+      if (t >= 0 && t <= 1 && Math.abs(z - (bz - 1 + t * Z * 0.42)) <= 1.4 - t * 0.5) return true;
+      const hx = cx - rb, hz = bz + 0.5, d = Math.hypot(x - hx, (z - hz) * 0.8);  // the handle, a loop on the left
+      if (x < cx - rb + 1.5 && d <= Z * 0.3 && d >= Z * 0.3 - 1.7) return true;
+    }
+    return false;
+  },
   pyramid: (x, y, z, X, Y) => Math.min(x, y, X - 1 - x, Y - 1 - y) >= z,
   keep: (x, y, z, X, Y, Z) => {
     const ex = Math.min(x, X - 1 - x), ey = Math.min(y, Y - 1 - y), tower = ex < 3 && ey < 3, wall = ex < 2 || ey < 2;
@@ -2037,37 +2131,72 @@ function tighten3(B, arrows, spec, rnd, ban) {
    [shape, X, Y, Z, flags]: d dense (fine grid, short arrows), t taped edges, s shells inside (each [X, Y, Z]),
    g seals, w share of two-headed arrows, c countdowns. */
 const VOLUMES3 = [
-  { name: 'First Folds', sub: 'Plain blocks, to get the turn of them', theme: 'black', mono: ['pyramid', 21, 21, 11, 'The Pyramid'],
-    blocks: [['box', 3, 3, 3], ['box', 2, 2, 5], ['box', 4, 4, 2], ['box', 4, 4, 4], ['box', 3, 3, 6], ['box', 5, 5, 3], ['box', 2, 2, 8], ['box', 5, 5, 5], ['box', 5, 5, 5, { d: 1 }]] },
-  { name: 'Walls', sub: 'Shapes with inside corners', theme: 'blue', mono: ['keep', 15, 15, 11, 'The Keep'],
-    blocks: [['ell', 4, 3, 4], ['steps', 6, 3, 3], ['ring', 4, 3, 4], ['tee', 5, 3, 4], ['arch', 5, 3, 4], ['ring', 5, 3, 5, { d: 1 }], ['cross', 5, 3, 5], ['ell', 6, 4, 6], ['steps', 6, 4, 6, { d: 1 }]] },
+  { name: 'First Folds', sub: 'Plain shapes, to get the turn of them', theme: 'black', mono: ['pyramid', 21, 21, 11, 'The Pyramid'],
+    blocks: [['box', 3, 3, 3], ['box', 4, 4, 3], ['ell', 5, 4, 5], ['steps', 6, 4, 4], ['tower', 6, 6, 5], ['zig', 8, 8, 4], ['house', 7, 6, 7], ['box', 6, 6, 6], ['jack', 8, 8, 8, { d: 1 }]] },
+  { name: 'Walls', sub: 'Shapes with inside corners and holes', theme: 'blue', mono: ['keep', 15, 15, 11, 'The Keep'],
+    blocks: [['ring', 5, 4, 5], ['arch', 7, 4, 6], ['ushape', 7, 4, 7], ['tee', 7, 4, 6], ['menger', 6, 6, 6], ['hshape', 8, 4, 8], ['gate', 11, 3, 8], ['cross', 8, 4, 8], ['table', 8, 8, 6, { d: 1 }]] },
   { name: 'Tape', sub: 'Taped edges carry an arrow round the corner', theme: 'kraft', mono: ['bridge', 25, 7, 10, 'The Bridge'],
-    blocks: [['box', 4, 4, 4, { t: 1 }], ['box', 3, 3, 6, { t: 2 }], ['tee', 5, 3, 4, { t: 1 }], ['box', 6, 6, 2, { t: 2 }], ['box', 5, 5, 5, { d: 1, t: 2 }], ['ring', 5, 4, 5, { t: 2 }], ['arch', 7, 4, 5, { t: 2 }], ['box', 5, 5, 7, { t: 3 }], ['cross', 7, 3, 7, { d: 1, t: 3 }]] },
+    blocks: [['box', 5, 5, 5, { t: 1 }], ['house', 8, 7, 8, { t: 2 }], ['glass', 8, 8, 9, { t: 1 }], ['ell', 7, 5, 7, { t: 2 }], ['donut', 11, 11, 4, { t: 2 }], ['tower', 8, 8, 9, { d: 1, t: 2 }],
+             ['steps', 9, 5, 6, { t: 2 }], ['arch', 9, 5, 7, { t: 3 }], ['chair', 8, 8, 11, { t: 3 }]] },
   { name: 'Shells', sub: 'Blocks inside blocks', theme: 'forest', mono: ['lighthouse', 13, 13, 22, 'The Lighthouse'],
-    blocks: [['box', 4, 4, 4, { s: [[2, 2, 2]] }], ['box', 5, 5, 5, { s: [[3, 3, 3]] }], ['ell', 6, 4, 6, { t: 1 }], ['box', 4, 4, 6, { s: [[2, 2, 4]], t: 1 }], ['box', 6, 6, 6, { s: [[4, 4, 4], [2, 2, 2]] }], ['ring', 6, 3, 6, { d: 1, t: 2 }],
-             ['box', 5, 5, 5, { d: 1, s: [[3, 3, 3]] }], ['box', 6, 6, 4, { s: [[4, 4, 2]], t: 2 }], ['box', 6, 6, 6, { d: 1, s: [[4, 4, 4], [2, 2, 2]], t: 2 }]] },
+    blocks: [['box', 5, 5, 5, { s: [[3, 3, 3]] }], ['ball', 9, 9, 9, { t: 1 }], ['box', 6, 6, 6, { s: [[4, 4, 4]] }], ['octa', 11, 11, 11, { t: 1 }], ['box', 7, 7, 7, { s: [[5, 5, 5], [3, 3, 3]] }],
+             ['snow', 8, 8, 15, { d: 1, t: 2 }], ['box', 7, 7, 5, { d: 1, s: [[5, 5, 3]] }], ['shroom', 11, 11, 9, { t: 2 }], ['box', 8, 8, 8, { d: 1, s: [[6, 6, 6], [4, 4, 4]], t: 2 }]] },
   { name: 'Seals', sub: 'Red seals, and arrows with two heads', theme: 'blueprint', mono: ['whale', 27, 13, 11, 'The Whale'],
-    blocks: [['box', 4, 4, 4, { g: 2 }], ['box', 3, 3, 6, { g: 2, w: 0.15 }], ['ell', 4, 3, 4, { g: 2, w: 0.2 }], ['box', 5, 5, 5, { g: 3, t: 1 }], ['ring', 5, 4, 5, { g: 3, w: 0.2 }], ['box', 5, 5, 5, { d: 1, g: 4, w: 0.15 }],
-             ['tee', 7, 3, 5, { g: 3, t: 2, w: 0.2 }], ['box', 6, 6, 6, { g: 4, s: [[4, 4, 4]], w: 0.15 }], ['cross', 7, 3, 7, { d: 1, g: 5, t: 2, w: 0.2 }]] },
+    blocks: [['tower', 7, 7, 6, { g: 2 }], ['heart3', 11, 4, 10, { g: 2, w: 0.15 }], ['zig', 10, 10, 4, { g: 3, w: 0.2 }], ['star3', 13, 4, 13, { g: 3, t: 1 }], ['menger', 8, 8, 8, { g: 3, w: 0.2 }],
+             ['cup3', 12, 8, 8, { d: 1, g: 4, w: 0.15 }], ['hshape', 9, 5, 9, { g: 3, t: 2, w: 0.2 }], ['house', 9, 8, 10, { g: 4, w: 0.15 }], ['jack', 11, 11, 11, { d: 1, g: 5, t: 2, w: 0.2 }]] },
   { name: 'Deadlines', sub: 'Arrows that carry pips must leave in that many moves, and every rule at once', theme: 'chalk', mono: ['tree', 15, 15, 20, 'The Tree'],
-    blocks: [['box', 4, 4, 4, { c: 3 }], ['box', 3, 3, 6, { c: 3, t: 1 }], ['steps', 6, 3, 3, { c: 4, w: 0.15 }], ['box', 5, 5, 5, { c: 4, g: 2 }], ['arch', 5, 3, 4, { c: 4, t: 1, w: 0.2 }], ['box', 5, 5, 5, { d: 1, c: 5, g: 3 }],
-             ['ring', 6, 4, 6, { c: 5, g: 3, t: 2 }], ['box', 6, 6, 6, { c: 5, s: [[4, 4, 4]], g: 3, w: 0.15 }], ['ell', 6, 6, 6, { d: 1, c: 6, g: 4, t: 3, w: 0.2 }]] },
+    blocks: [['cone', 9, 9, 9, { c: 3 }], ['glass', 9, 9, 11, { c: 3, t: 1 }], ['gate', 13, 4, 10, { c: 4, w: 0.15 }], ['donut', 13, 13, 5, { c: 4, g: 2 }], ['chair', 9, 9, 12, { c: 4, t: 1, w: 0.2 }],
+             ['ball', 11, 11, 11, { d: 1, c: 5, g: 3 }], ['table', 11, 9, 8, { c: 5, g: 3, t: 2 }], ['snow', 9, 9, 17, { c: 5, g: 3, w: 0.15 }], ['octa', 13, 13, 13, { d: 1, c: 6, g: 4, t: 3, w: 0.2 }]] },
 ];
+/* the monuments that end each volume: the six above, then six more; after twelve they come round again a size up */
+const MONUMENTS3 = [['pyramid', 21, 21, 11, 'The Pyramid'], ['keep', 15, 15, 11, 'The Keep'], ['bridge', 25, 7, 10, 'The Bridge'], ['lighthouse', 13, 13, 22, 'The Lighthouse'],
+  ['whale', 27, 13, 11, 'The Whale'], ['tree', 15, 15, 20, 'The Tree'], ['temple', 19, 13, 11, 'The Temple'], ['ship', 29, 11, 17, 'The Ship'], ['rocket', 15, 15, 28, 'The Rocket'],
+  ['windmill', 21, 13, 26, 'The Windmill'], ['tortoise', 25, 19, 9, 'The Tortoise'], ['teapot', 25, 13, 15, 'The Teapot']];
+/* After the six hand-made volumes, each new one is put together from the whole shape library: nine different shapes, a
+   rule to lean on, growing a size every two volumes. */
+const LIB3 = [['ball', 1, 1, 1], ['tower', 1, 1, 1.1], ['donut', 1.25, 1.25, 0.42], ['zig', 1.2, 1.2, 0.45], ['menger', 1, 1, 1], ['jack', 1, 1, 1], ['house', 1, 0.9, 1], ['glass', 0.9, 0.9, 1.15],
+  ['heart3', 1.2, 0.4, 1.1], ['star3', 1.3, 0.4, 1.3], ['table', 1.1, 0.9, 0.75], ['snow', 0.85, 0.85, 1.8], ['shroom', 1.2, 1.2, 1], ['cone', 1, 1, 1], ['octa', 1.2, 1.2, 1.2], ['gate', 1.4, 0.4, 1],
+  ['ushape', 1, 0.5, 1], ['hshape', 1, 0.55, 1], ['cup3', 1.4, 0.9, 0.9], ['chair', 1, 1, 1.35], ['ring', 1, 0.7, 1], ['arch', 1.1, 0.6, 0.85], ['cross', 1, 0.5, 1], ['steps', 1.1, 0.6, 0.8], ['ell', 1, 0.75, 1], ['tee', 1, 0.6, 0.85]];
+const VOL_NAMES3 = ['Round Things', 'Furniture', 'Holes', 'Odd Shapes', 'Towers', 'Hearts and Stars', 'The Workshop', 'Sculpture Garden', 'Knots', 'Heavy Paper', 'The Attic', 'Grand Folds'];
+const VOL_RULES3 = [{ sub: 'Taped edges and red seals', f: k => ({ t: 1 + (k % 3), g: k > 2 ? 2 + (k % 3) : 0 }) },
+  { sub: 'Blocks inside blocks, and tape', f: k => (k % 3 === 1 ? { s: 1, t: 1 } : { t: 1 + (k % 2) }) },
+  { sub: 'Seals and arrows with two heads', f: k => ({ g: 2 + (k % 4), w: 0.12 + 0.02 * (k % 4) }) },
+  { sub: 'Countdowns, seals and tape', f: k => ({ c: 3 + (k % 3), g: 1 + (k % 3), t: k % 2 ? 2 : 0 }) },
+  { sub: 'Every rule at once', f: k => ({ c: k % 2 ? 4 + (k % 3) : 0, g: 2 + (k % 3), w: 0.15, t: 1 + (k % 3), s: k === 4 ? 1 : 0 }) }];
+function volume3(v) {
+  if (v < VOLUMES3.length) return VOLUMES3[v];
+  const g = v - VOLUMES3.length, lap = Math.floor(v / MONUMENTS3.length), r = rngFrom(0x2f6b + v * 7919);
+  const m = MONUMENTS3[v % MONUMENTS3.length], up = 1;
+  const mono = [m[0], Math.round(m[1] * up), Math.round(m[2] * up), Math.round(m[3] * up), m[4] + (lap ? ' ' + ROMAN3[Math.min(lap, ROMAN3.length - 1)] : '')];
+  const rule = VOL_RULES3[g % VOL_RULES3.length], lib = LIB3.slice();
+  for (let i = lib.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [lib[i], lib[j]] = [lib[j], lib[i]]; }
+  const blocks = [];
+  for (let k = 0; k < 9; k++) {
+    const e = lib[k], sz = Math.min(e[0] === 'menger' ? 8 : 15, 8 + Math.floor(k / 2) + Math.min(4, Math.floor(g / 2))), f = rule.f(k);       // tunnels stay short enough to see into
+    if (f.s) { const S = Math.max(6, sz - 2); blocks.push(['box', S, S, S, { s: [[S - 2, S - 2, S - 2]], t: f.t || 0, d: k === 8 ? 1 : 0 }]); continue; }
+    const dims = [e[1], e[2], e[3]].map(q => Math.max(e[0] === 'heart3' || e[0] === 'star3' || e[0] === 'gate' || e[0] === 'ushape' || e[0] === 'hshape' ? 3 : 4, Math.round(sz * q)));
+    blocks.push([e[0], dims[0], dims[1], dims[2], Object.assign({}, f, { d: k === 5 || k === 8 ? 1 : 0, s: undefined })]);
+  }
+  return { name: VOL_NAMES3[g % VOL_NAMES3.length] + (g >= VOL_NAMES3.length ? ' ' + ROMAN3[Math.min(Math.floor(g / VOL_NAMES3.length), ROMAN3.length - 1)] : ''),
+           sub: rule.sub, theme: SOLID_THEMES[(v * 5 + 3) % SOLID_THEMES.length], mono, blocks };
+}
+const ROMAN3 = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const SOLID_THEMES = ['black', 'blue', 'kraft', 'forest', 'blueprint', 'chalk', 'teal', 'oxblood', 'sepia', 'violet', 'night'];
 function solidSpec(n) {
-  const i = Math.max(0, n - 1), v = Math.floor(i / 10), k = i % 10, lap = Math.floor(v / VOLUMES3.length), vol = VOLUMES3[v % VOLUMES3.length];
-  const seed = (0x51ed270b ^ Math.imul(n, 0x9e3779b1)) >>> 0, theme = lap ? SOLID_THEMES[(v + lap * 5) % SOLID_THEMES.length] : vol.theme;
+  const i = Math.max(0, n - 1), v = Math.floor(i / 10), k = i % 10, vol = volume3(v);
+  const seed = (0x51ed270b ^ Math.imul(n, 0x9e3779b1)) >>> 0, theme = vol.theme;
   if (k === 9) {
     const m = vol.mono;
     return { n, vol: v, mono: true, name: m[4], shape: m[0], X: m[1], Y: m[2], Z: m[3], dense: true, tapes: 0, shells: null, gates: 0, twoway: 0, clocks: 0,
              minLen: 4, maxLen: 10, straight: 1.9, cross: 3.6, wrap: 1.6, theme, seed };
   }
-  const e = vol.blocks[k], f = e[4] || {}, gold = k === 7, dense = !!f.d && !gold, hard = v * 9 + k;
+  const e = vol.blocks[k], f = e[4] || {}, gold = k === 7, dense = !!f.d && !gold, hard = v * 9 + k, big = Math.max(e[1], e[2], e[3]);
+  const longest = clampN(6 + Math.floor(hard / 5), 6, 12) + (big >= 12 ? 4 : big >= 9 ? 2 : 0);          // bigger blocks carry longer arrows
   // the eighth block of every volume has a gold arrow to free; it keeps its shape and tape, but none of the other rules
   if (gold) return { n, vol: v, mono: false, name: '', gold: true, par: [4 + Math.min(3, v), 7 + Math.min(3, v)], shape: e[0], X: e[1], Y: e[2], Z: e[3], dense: false, tapes: f.t || 0, shells: null, gates: 0, twoway: 0, clocks: 0,
-                     minLen: 4, maxLen: clampN(6 + Math.floor(hard / 5), 6, 12), straight: 2.1, cross: 3.2, wrap: 1.6, theme, seed };
+                     minLen: 4, maxLen: longest, straight: 2.1, cross: 3.2, wrap: 1.6, theme, seed };
   return { n, vol: v, mono: false, name: '', shape: e[0], X: e[1], Y: e[2], Z: e[3], dense, tapes: f.t || 0, shells: f.s || null, gates: f.g || 0, twoway: f.w || 0, clocks: f.c || 0,
-           minLen: hard < 2 || dense ? 3 : 4, maxLen: dense ? 6 : clampN(6 + Math.floor(hard / 5), 6, 12),              // a dense block has more, shorter arrows; never stubs
+           minLen: hard < 2 || dense ? 3 : 4, maxLen: dense ? 6 + (big >= 10 ? 1 : 0) : longest,              // a dense block has more, shorter arrows; never stubs
            straight: dense ? 1.7 : 2.1, cross: dense ? 4 : 3.2, wrap: 1.6, theme, seed };
 }
 /* The extra rules, laid over a block that already clears in a known order (so it still does):
@@ -2251,6 +2380,8 @@ function generateSolid(spec) {
     if (proves3(B, best.arrows, D.gates, D.order)) { gates = D.gates; order = D.order; }
     else for (const A of best.arrows) { A.timer = 0; }                    // (never seen; if it ever were, the block goes out plain rather than unfair)
   }
+  if (spec.gold && !best.gold)                                            // no try had a gold arrow in the band: take the nearest fair one
+    best.gold = pickGold3(B, best.arrows, Math.max(3, spec.par[0] - 3), spec.par[1] + 5, rngFrom((spec.seed ^ 0x51) >>> 0));
   const out = { box: B, taped, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
   if (best.gold) { out.target = best.gold.t; out.par = best.gold.par; out.plan = best.gold.order; out.decoys = best.gold.decoys; }
   return out;
@@ -4220,8 +4351,9 @@ function buildStamps(box) {
   box.appendChild(sec);
 }
 function dailySolidSpec(dn) {
-  const picks = [['box', 5, 5, 5], ['ring', 5, 4, 5], ['ell', 6, 4, 6], ['cross', 7, 3, 7], ['box', 4, 4, 7], ['steps', 6, 4, 6], ['arch', 7, 4, 5], ['box', 6, 6, 6], ['ring', 6, 4, 6], ['tee', 7, 3, 5]], e = picks[dn % picks.length];
-  return { n: 0, shape: e[0], X: e[1], Y: e[2], Z: e[3], dense: dn % 2 === 0, tapes: 2 + (dn % 3), minLen: dn % 2 ? 4 : 3, maxLen: dn % 2 ? 10 : 6, straight: 1.9, cross: 3.6, wrap: 1.6,
+  // the daily block: any shape from the library, a good size, taped
+  const e = LIB3[(dn * 7) % LIB3.length], sz = 9 + (dn % 3), dims = [e[1], e[2], e[3]].map(q => Math.max(3, Math.round(sz * q)));
+  return { n: 0, shape: e[0], X: dims[0], Y: dims[1], Z: dims[2], dense: dn % 2 === 0, tapes: 2 + (dn % 3), minLen: dn % 2 ? 4 : 3, maxLen: dn % 2 ? 12 : 7, straight: 1.9, cross: 3.6, wrap: 1.6,
            theme: SOLID_THEMES[dn % SOLID_THEMES.length], seed: (0x3c6ef372 ^ Math.imul(dn, 0x9e3779b1)) >>> 0 };
 }
 
@@ -4267,6 +4399,11 @@ const VIEWS3 = (() => {
   return out;
 })();
 const HOME3 = () => m3mul(TILT3, [1, 0, 0, 0, 0, 1, 0, -1, 0]);              // z up, with the top, the front and the right side showing
+/* Flat shapes (a heart, a star, a gate) arrive facing you, so you see what they are; round ones with a hole or a hollow
+   (a donut, a cup, a ziggurat) arrive seen from higher up. Everything else comes corner on. */
+const FRONT3 = new Set(['heart3', 'star3', 'gate', 'ushape', 'hshape', 'cross', 'arch', 'tee', 'windmill', 'ship', 'teapot', 'whale']), ABOVE3 = new Set(['donut', 'cup3', 'zig', 'ring']);
+const homeFor3 = shape => FRONT3.has(shape) ? m3mul(m3mul(rotX3(0.3), rotY3(-0.42)), [1, 0, 0, 0, 0, 1, 0, -1, 0])
+                       : ABOVE3.has(shape) ? m3mul(m3mul(rotX3(0.92), rotY3(-0.5)), [1, 0, 0, 0, 0, 1, 0, -1, 0]) : HOME3();
 const near3 = (A, B) => A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3] + A[4] * B[4] + A[5] * B[5] + A[6] * B[6] + A[7] * B[7] + A[8] * B[8];
 function nearestView3(R, ok) {
   let best = null, bs = -1e9;
@@ -4433,7 +4570,7 @@ function openSolid(num) {
   const spec = daily ? dailySolidSpec(dateNum(today())) : solidSpec(num);
   if (!GL3) spec.shape = 'box';                         // the plain renderer can only do boxes
   setTheme(spec.theme);
-  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.gold && GL3 ? 'Gold block' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
+  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.gold ? 'Gold block' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
   $('levelBtn').setAttribute('aria-label', (daily ? 'Daily block' : 'Paper block ' + num) + '. Open the contents.');
   const tip = $('tip');
   tip.textContent = num === 1 ? 'Drag to turn the block. Tap an arrow to slide it off the edge of its side.'
@@ -4458,6 +4595,7 @@ function openSolid(num) {
   glFree3();
   L = null; arrows = []; gates = []; occ = null;
   stage3(0, now, null);
+  if (!S3.gold && $('tabK').textContent === 'Gold block') $('tabK').textContent = 'Block';
   const G = run3.gens[0], n = G.arrows.length;
   total = left = run3.gens.reduce((a, g) => a + g.arrows.length, 0); hearts = 3; mistakes = 0; moves = 0; lateList = []; combo = 0; lastGo = 0;
   over = false; hinted = false; banked = 0; playFrom = 0; hint = -1; winAt = -1; pressed = -1; marks = [];
@@ -4495,7 +4633,7 @@ function openSolid(num) {
 let run3 = null, ghost3 = null;
 function stage3(k, now, from) {
   const G = run3.gens[k], spec = run3.specs[k], n = G.arrows.length, num = blockNo, C = G.box.cells;
-  S3 = { n: num, box: G.box, order: G.order, arrows: [], occ: new Int16Array(G.box.N).fill(-1), R: from ? from.R : HOME3(), anim: null, kick: null, vx: 0, vy: 0, drag: false, moveAt: 0, last: now, busy: false,
+  S3 = { n: num, box: G.box, order: G.order, arrows: [], occ: new Int16Array(G.box.N).fill(-1), R: from ? from.R : homeFor3(spec.shape), anim: null, kick: null, vx: 0, vy: 0, drag: false, moveAt: 0, last: now, busy: false,
          s: 30, D: 30, cx: 0, cy: 0, persp: false, lw: LW, hk: 1, M: [], fz: [], marks: [], shake: null, zoom: 1, pp: 1, bornAt: now + (from ? 0 : lead), px: 0, py: 0, prev: null, pv: null, pvLast: null, taped: G.taped, dense: !!spec.dense, big: !!spec.mono, name: spec.name || '', zmax: 2.6, sig: 'm2:' + G.box.N + ':' + n, focus: null, redraw: true, tex: null, tiles: null, verts: [], net: null, air: true,
          rem: n, cap: from ? from.s : 0, gates: [], gateAt: new Int16Array(G.box.N).fill(-1) };
   S3.gates = (G.gates || []).map((g, gi) => { S3.gateAt[g.cell] = gi; return { cell: g.cell, key: g.key, sym: g.sym, f: C[g.cell].f, u: C[g.cell].u, v: C[g.cell].v, open: false, openAt: 0, hitAt: -1e9, live: true }; });
@@ -5538,7 +5676,7 @@ function icon3(shape, X, Y, Z, th, w, h) {
 }
 /* The blocks are bound in volumes: nine blocks that teach one idea, and a monument to finish on. */
 function buildBlocks(box) {
-  const best = clamp(save.blockBest | 0, 1, 9999), card = el('section', 'chap blocks'), NV = VOLUMES3.length;
+  const best = clamp(save.blockBest | 0, 1, 9999), card = el('section', 'chap blocks');
   card.style.setProperty('--c-ink', THEMES.black.ink); card.style.setProperty('--c-paper', '#F3EFE6');
   const head = el('div', 'chap-h'), hl = el('div');
   hl.appendChild(el('p', 'chap-k', 'In three dimensions'));
@@ -5573,12 +5711,12 @@ function buildBlocks(box) {
   const stars = (st, cls) => { const row = el('span', cls); row.innerHTML = STAR.repeat(3); [...row.children].forEach((x, i) => { if (i >= st) x.classList.add('off'); }); return row; };
   const vAt = Math.floor((Math.max(best, save.block | 0, 1) - 1) / 10);          // the volume being worked on
   for (let v = 0; v <= vAt + 1; v++) {
-    const vol = VOLUMES3[v % NV], lap = Math.floor(v / NV), spec = solidSpec(v * 10 + 1), th = THEMES[spec.theme] || THEMES.black, shut = v > vAt;
+    const vol = volume3(v), spec = solidSpec(v * 10 + 1), th = THEMES[spec.theme] || THEMES.black, shut = v > vAt;
     const sec = el('section', 'chap vol' + (th.dark || th.grain ? ' night' : '') + (shut ? ' shut' : ''));
     sec.style.setProperty('--c-ink', th.ink); sec.style.setProperty('--c-paper', th.dark || th.grain ? th.paper : '#F3EFE6');
     const vh = el('div', 'chap-h'), vl = el('div');
     vl.appendChild(el('p', 'chap-k', 'Volume ' + (v + 1)));
-    vl.appendChild(el('h3', '', vol.name + (lap < ROMAN.length ? ROMAN[lap] : ' ' + (lap + 1))));
+    vl.appendChild(el('h3', '', vol.name));
     vh.appendChild(vl);
     let vs = 0;
     for (let k = 1; k <= 10; k++) vs += save.blocks[v * 10 + k] | 0;
@@ -5618,12 +5756,7 @@ function buildBlocks(box) {
     }
     box.appendChild(sec);
   }
-  if (vAt + 2 < NV) {
-    const rest = [];
-    for (let v = vAt + 2; v < NV; v++) rest.push(VOLUMES3[v].name);
-    const more = el('p', 'vol-more', 'Then ' + rest.join(', ') + '.');
-    box.appendChild(more);
-  }
+  box.appendChild(el('p', 'vol-more', 'Then ' + volume3(vAt + 2).name + ', ' + volume3(vAt + 3).name + ', and more.'));
   return cur;
 }
 /* The contents are in four parts, so nothing is a long scroll away: the pages, the blocks, today's two, and what has been earned. */

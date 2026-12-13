@@ -142,7 +142,8 @@ function buildStamps(box) {
   box.appendChild(sec);
 }
 function dailySolidSpec(dn) {
-  const picks = [['box', 5, 5, 5], ['ring', 5, 4, 5], ['ell', 6, 4, 6], ['cross', 7, 3, 7], ['box', 4, 4, 7], ['steps', 6, 4, 6], ['arch', 7, 4, 5], ['box', 6, 6, 6], ['ring', 6, 4, 6], ['tee', 7, 3, 5]], e = picks[dn % picks.length];
-  return { n: 0, shape: e[0], X: e[1], Y: e[2], Z: e[3], dense: dn % 2 === 0, tapes: 2 + (dn % 3), minLen: dn % 2 ? 4 : 3, maxLen: dn % 2 ? 10 : 6, straight: 1.9, cross: 3.6, wrap: 1.6,
+  // the daily block: any shape from the library, a good size, taped
+  const e = LIB3[(dn * 7) % LIB3.length], sz = 9 + (dn % 3), dims = [e[1], e[2], e[3]].map(q => Math.max(3, Math.round(sz * q)));
+  return { n: 0, shape: e[0], X: dims[0], Y: dims[1], Z: dims[2], dense: dn % 2 === 0, tapes: 2 + (dn % 3), minLen: dn % 2 ? 4 : 3, maxLen: dn % 2 ? 12 : 7, straight: 1.9, cross: 3.6, wrap: 1.6,
            theme: SOLID_THEMES[dn % SOLID_THEMES.length], seed: (0x3c6ef372 ^ Math.imul(dn, 0x9e3779b1)) >>> 0 };
 }

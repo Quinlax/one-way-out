@@ -40,6 +40,11 @@ const VIEWS3 = (() => {
   return out;
 })();
 const HOME3 = () => m3mul(TILT3, [1, 0, 0, 0, 0, 1, 0, -1, 0]);              // z up, with the top, the front and the right side showing
+/* Flat shapes (a heart, a star, a gate) arrive facing you, so you see what they are; round ones with a hole or a hollow
+   (a donut, a cup, a ziggurat) arrive seen from higher up. Everything else comes corner on. */
+const FRONT3 = new Set(['heart3', 'star3', 'gate', 'ushape', 'hshape', 'cross', 'arch', 'tee', 'windmill', 'ship', 'teapot', 'whale']), ABOVE3 = new Set(['donut', 'cup3', 'zig', 'ring']);
+const homeFor3 = shape => FRONT3.has(shape) ? m3mul(m3mul(rotX3(0.3), rotY3(-0.42)), [1, 0, 0, 0, 0, 1, 0, -1, 0])
+                       : ABOVE3.has(shape) ? m3mul(m3mul(rotX3(0.92), rotY3(-0.5)), [1, 0, 0, 0, 0, 1, 0, -1, 0]) : HOME3();
 const near3 = (A, B) => A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3] + A[4] * B[4] + A[5] * B[5] + A[6] * B[6] + A[7] * B[7] + A[8] * B[8];
 function nearestView3(R, ok) {
   let best = null, bs = -1e9;
@@ -206,7 +211,7 @@ function openSolid(num) {
   const spec = daily ? dailySolidSpec(dateNum(today())) : solidSpec(num);
   if (!GL3) spec.shape = 'box';                         // the plain renderer can only do boxes
   setTheme(spec.theme);
-  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.gold && GL3 ? 'Gold block' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
+  $('tabK').textContent = daily ? 'Daily block' : spec.mono ? 'Monument' : spec.gold ? 'Gold block' : spec.dense ? 'Dense block' : 'Block'; $('levelNum').textContent = daily ? new Date().getDate() : num;
   $('levelBtn').setAttribute('aria-label', (daily ? 'Daily block' : 'Paper block ' + num) + '. Open the contents.');
   const tip = $('tip');
   tip.textContent = num === 1 ? 'Drag to turn the block. Tap an arrow to slide it off the edge of its side.'
@@ -231,6 +236,7 @@ function openSolid(num) {
   glFree3();
   L = null; arrows = []; gates = []; occ = null;
   stage3(0, now, null);
+  if (!S3.gold && $('tabK').textContent === 'Gold block') $('tabK').textContent = 'Block';
   const G = run3.gens[0], n = G.arrows.length;
   total = left = run3.gens.reduce((a, g) => a + g.arrows.length, 0); hearts = 3; mistakes = 0; moves = 0; lateList = []; combo = 0; lastGo = 0;
   over = false; hinted = false; banked = 0; playFrom = 0; hint = -1; winAt = -1; pressed = -1; marks = [];
@@ -268,7 +274,7 @@ function openSolid(num) {
 let run3 = null, ghost3 = null;
 function stage3(k, now, from) {
   const G = run3.gens[k], spec = run3.specs[k], n = G.arrows.length, num = blockNo, C = G.box.cells;
-  S3 = { n: num, box: G.box, order: G.order, arrows: [], occ: new Int16Array(G.box.N).fill(-1), R: from ? from.R : HOME3(), anim: null, kick: null, vx: 0, vy: 0, drag: false, moveAt: 0, last: now, busy: false,
+  S3 = { n: num, box: G.box, order: G.order, arrows: [], occ: new Int16Array(G.box.N).fill(-1), R: from ? from.R : homeFor3(spec.shape), anim: null, kick: null, vx: 0, vy: 0, drag: false, moveAt: 0, last: now, busy: false,
          s: 30, D: 30, cx: 0, cy: 0, persp: false, lw: LW, hk: 1, M: [], fz: [], marks: [], shake: null, zoom: 1, pp: 1, bornAt: now + (from ? 0 : lead), px: 0, py: 0, prev: null, pv: null, pvLast: null, taped: G.taped, dense: !!spec.dense, big: !!spec.mono, name: spec.name || '', zmax: 2.6, sig: 'm2:' + G.box.N + ':' + n, focus: null, redraw: true, tex: null, tiles: null, verts: [], net: null, air: true,
          rem: n, cap: from ? from.s : 0, gates: [], gateAt: new Int16Array(G.box.N).fill(-1) };
   S3.gates = (G.gates || []).map((g, gi) => { S3.gateAt[g.cell] = gi; return { cell: g.cell, key: g.key, sym: g.sym, f: C[g.cell].f, u: C[g.cell].u, v: C[g.cell].v, open: false, openAt: 0, hitAt: -1e9, live: true }; });
