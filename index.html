@@ -127,7 +127,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 /* how many arrows the current pull has taken, written over a swipe of highlighter */
 #pull{position:relative;isolation:isolate;margin-left:auto;display:flex;align-items:baseline;gap:5px;padding:0 3px;color:var(--hi-ink);animation:pullin .16s ease-out}
 #pull[hidden]{display:none}
-.prog-top{white-space:nowrap}
+.prog-top{white-space:nowrap;min-width:0}
+#countOf{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .prog-top:has(#pull:not([hidden])) #countOf{display:none}
 #pull::before{content:"";position:absolute;z-index:-1;left:-5px;right:-5px;top:3px;bottom:-4px;background:var(--hi);border-radius:3px 9px 4px 8px;transform:rotate(-1.5deg)}
 #pull b{font:italic 500 23px/1 var(--display);font-variant-numeric:lining-nums}
@@ -144,6 +145,15 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .hint:active::before{filter:brightness(.93)}
 .undo{height:48px;padding:0 10px;background:none;border:0;color:var(--ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
 .undo[hidden]{display:none}
+/* tools on the blocks: a lantern and an eraser, each with how many are left */
+.tool{position:relative;z-index:0;display:grid;place-items:center;flex:none;width:42px;height:48px;padding:0;background:none;border:0;color:var(--ink)}
+.tool[hidden]{display:none}
+.tool svg{width:25px;height:25px;display:block}
+.tool b{position:absolute;right:1px;top:5px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--ink);color:var(--card);font:700 10px/16px var(--body);text-align:center;font-variant-numeric:lining-nums}
+.tool:disabled{opacity:.3}
+.tool.on::before{content:"";position:absolute;z-index:-1;left:3px;right:3px;top:9px;bottom:8px;background:var(--hi);border-radius:4px 10px 5px 9px;transform:rotate(-2deg)}
+.tool.pop{animation:toolpop .6s cubic-bezier(.3,1.7,.5,1)}
+@keyframes toolpop{0%{transform:scale(1)}30%{transform:scale(1.35) rotate(-8deg)}100%{transform:scale(1)}}
 .hint:disabled{opacity:.45;letter-spacing:.14em}
 #hearts.one>:nth-child(n+2){display:none}
 .undo:disabled{opacity:.28}
@@ -161,6 +171,14 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     </div>
     <button class="icon-btn" id="fitBtn" type="button" aria-label="Show the whole page" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+    </button>
+    <button class="tool" id="lanternBtn" type="button" aria-label="Lantern: light every arrow that can move" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v2M9.5 4.5h5M8.5 7.5h7M9 7.5l-1.2 9.5h8.4L15 7.5M8.5 19.5h7M12 10.5v3.5"/><path d="M3.5 10l1.6.8M20.5 10l-1.6.8M4.5 15.5l1.4-.4M19.5 15.5l-1.4-.4" stroke-width="1.4"/></svg>
+      <b id="lanternN">0</b>
+    </button>
+    <button class="tool" id="eraserBtn" type="button" aria-label="Eraser: lift one arrow off" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 4.8l5.6 5.6a1.6 1.6 0 0 1 0 2.3L12 19.9H7.6L4.8 17.1a1.6 1.6 0 0 1 0-2.3l6.5-6.5 2.3-3.5z"/><path d="M9.2 10.9l5.9 5.9M11.6 19.9H20"/></svg>
+      <b id="eraserN">0</b>
     </button>
     <button class="undo" id="undoBtn" type="button" hidden>Undo</button>
     <button class="hint" id="hintBtn" type="button">Hint</button>
@@ -2139,17 +2157,17 @@ function tighten3(B, arrows, spec, rnd, ban) {
    g seals, w share of two-headed arrows, c countdowns. */
 const VOLUMES3 = [
   { name: 'First Folds', sub: 'Plain shapes, to get the turn of them', theme: 'black', mono: ['pyramid', 21, 21, 11, 'The Pyramid'],
-    blocks: [['box', 3, 3, 3], ['box', 4, 4, 3], ['ell', 5, 4, 5], ['steps', 6, 4, 4], ['tower', 6, 6, 5], ['zig', 8, 8, 4], ['house', 7, 6, 7], ['box', 6, 6, 6], ['jack', 8, 8, 8, { d: 1 }]] },
+    blocks: [['box', 3, 3, 3], ['steps', 4, 3, 3], ['ell', 5, 4, 5], ['tee', 6, 4, 5], ['tower', 6, 6, 5], ['zig', 8, 8, 4], ['house', 7, 6, 7], ['ball', 7, 7, 7], ['jack', 8, 8, 8, { d: 1 }]] },
   { name: 'Walls', sub: 'Shapes with inside corners and holes', theme: 'blue', mono: ['keep', 15, 15, 11, 'The Keep'],
     blocks: [['ring', 5, 4, 5], ['arch', 7, 4, 6], ['ushape', 7, 4, 7], ['tee', 7, 4, 6], ['menger', 6, 6, 6], ['hshape', 8, 4, 8], ['gate', 11, 3, 8], ['cross', 8, 4, 8], ['table', 8, 8, 6, { d: 1 }]] },
   { name: 'Tape', sub: 'Taped edges carry an arrow round the corner', theme: 'kraft', mono: ['bridge', 25, 7, 10, 'The Bridge'],
     blocks: [['box', 5, 5, 5, { t: 1 }], ['house', 8, 7, 8, { t: 2 }], ['glass', 8, 8, 9, { t: 1 }], ['ell', 7, 5, 7, { t: 2 }], ['donut', 11, 11, 4, { t: 2 }], ['tower', 8, 8, 9, { d: 1, t: 2 }],
              ['steps', 9, 5, 6, { t: 2 }], ['arch', 9, 5, 7, { t: 3 }], ['chair', 8, 8, 11, { t: 3 }]] },
   { name: 'Shells', sub: 'Blocks inside blocks', theme: 'forest', mono: ['lighthouse', 13, 13, 22, 'The Lighthouse'],
-    blocks: [['box', 5, 5, 5, { s: [[3, 3, 3]] }], ['ball', 9, 9, 9, { t: 1 }], ['box', 6, 6, 6, { s: [[4, 4, 4]] }], ['octa', 11, 11, 11, { t: 1 }], ['box', 7, 7, 7, { s: [[5, 5, 5], [3, 3, 3]] }],
-             ['snow', 8, 8, 15, { d: 1, t: 2 }], ['box', 7, 7, 5, { d: 1, s: [[5, 5, 3]] }], ['shroom', 11, 11, 9, { t: 2 }], ['box', 8, 8, 8, { d: 1, s: [[6, 6, 6], [4, 4, 4]], t: 2 }]] },
+    blocks: [['box', 6, 6, 6, { s: [[4, 4, 4]] }], ['ball', 9, 9, 9, { t: 1 }], ['house', 9, 8, 9, { s: [[6, 6, 6, 'ball']] }], ['octa', 11, 11, 11, { t: 1 }], ['tower', 9, 9, 10, { s: [[7, 7, 8, 'cone'], [4, 4, 4]] }],
+             ['snow', 8, 8, 15, { d: 1, t: 2 }], ['glass', 9, 9, 10, { d: 1, s: [[6, 6, 6, 'jack']] }], ['shroom', 11, 11, 9, { t: 2 }], ['table', 10, 10, 8, { d: 1, s: [[6, 6, 6, 'octa'], [4, 4, 4]], t: 2 }]] },
   { name: 'Seals', sub: 'Red seals, and arrows with two heads', theme: 'blueprint', mono: ['whale', 27, 13, 11, 'The Whale'],
-    blocks: [['tower', 7, 7, 6, { g: 2 }], ['heart3', 11, 4, 10, { g: 2, w: 0.15 }], ['zig', 10, 10, 4, { g: 3, w: 0.2 }], ['star3', 13, 4, 13, { g: 3, t: 1 }], ['menger', 8, 8, 8, { g: 3, w: 0.2 }],
+    blocks: [['arch', 8, 5, 7, { g: 2 }], ['heart3', 11, 4, 10, { g: 2, w: 0.15 }], ['zig', 10, 10, 4, { g: 3, w: 0.2 }], ['star3', 13, 4, 13, { g: 3, t: 1 }], ['menger', 8, 8, 8, { g: 3, w: 0.2 }],
              ['cup3', 12, 8, 8, { d: 1, g: 4, w: 0.15 }], ['hshape', 9, 5, 9, { g: 3, t: 2, w: 0.2 }], ['house', 9, 8, 10, { g: 4, w: 0.15 }], ['jack', 11, 11, 11, { d: 1, g: 5, t: 2, w: 0.2 }]] },
   { name: 'Deadlines', sub: 'Arrows that carry pips must leave in that many moves, and every rule at once', theme: 'chalk', mono: ['tree', 15, 15, 20, 'The Tree'],
     blocks: [['cone', 9, 9, 9, { c: 3 }], ['glass', 9, 9, 11, { c: 3, t: 1 }], ['gate', 13, 4, 10, { c: 4, w: 0.15 }], ['donut', 13, 13, 5, { c: 4, g: 2 }], ['chair', 9, 9, 12, { c: 4, t: 1, w: 0.2 }],
@@ -2170,19 +2188,54 @@ const VOL_RULES3 = [{ sub: 'Taped edges and red seals', f: k => ({ t: 1 + (k % 3
   { sub: 'Seals and arrows with two heads', f: k => ({ g: 2 + (k % 4), w: 0.12 + 0.02 * (k % 4) }) },
   { sub: 'Countdowns, seals and tape', f: k => ({ c: 3 + (k % 3), g: 1 + (k % 3), t: k % 2 ? 2 : 0 }) },
   { sub: 'Every rule at once', f: k => ({ c: k % 2 ? 4 + (k % 3) : 0, g: 2 + (k % 3), w: 0.15, t: 1 + (k % 3), s: k === 4 ? 1 : 0 }) }];
+/* After the hand-made volumes, shapes are dealt from one deck that runs on from volume to volume: a shape comes back only
+   once most of the others have had their turn (never within twelve blocks of its last), and each time it comes back it
+   has a different build and size, so no two blocks are ever the same shape at the same size. */
+const BUILDS3 = [[1, 1, 1], [1.18, 1.18, 0.82], [0.84, 0.84, 1.3], [1.28, 0.92, 0.92], [0.9, 1.22, 1.05], [1.1, 1.1, 1.12]];
+const INSIDE3 = ['box', 'ball', 'cone', 'octa', 'jack', 'tower'];
+const DEAL3 = { upTo: VOLUMES3.length - 1, vols: [], recent: [], seen: new Map(), used: new Set(), queue: [] };
+(() => { for (const V of VOLUMES3) for (const b of V.blocks) { DEAL3.recent.push(b[0]); DEAL3.used.add(b[0] + ':' + b[1] + 'x' + b[2] + 'x' + b[3]); } DEAL3.recent = DEAL3.recent.slice(-12); })();
+function deal3(v) {                                      // the volumes are dealt in order, so any one is always dealt the same
+  const D = DEAL3;
+  while (D.upTo < v) {
+    const w = ++D.upTo, g = w - VOLUMES3.length, r = rngFrom(0x2f6b + w * 7919), out = [];
+    for (let k = 0; k < 9; k++) {
+      if (D.queue.length < 12) { const more = LIB3.map(e => e[0]); for (let i = more.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [more[i], more[j]] = [more[j], more[i]]; } D.queue.push(...more); }
+      let at = D.queue.findIndex(sh => !D.recent.includes(sh) && !out.includes(sh));
+      if (at < 0) at = D.queue.findIndex(sh => !out.includes(sh));
+      const sh = D.queue.splice(at, 1)[0], times = D.seen.get(sh) || 0;
+      D.seen.set(sh, times + 1); D.recent.push(sh); if (D.recent.length > 12) D.recent.shift();
+      const e = LIB3.find(q => q[0] === sh);
+      const thin = sh === 'heart3' || sh === 'star3' || sh === 'gate' || sh === 'ushape' || sh === 'hshape' || sh === 'cross';
+      const sz0 = Math.min(sh === 'menger' ? 9 : 15, 8 + Math.floor(k / 2) + Math.min(5, Math.floor(g / 2)) + Math.floor(r() * 3) - 1);
+      let dims, key;
+      for (let tries = 0; tries < 18; tries++) {                // another build, then a size up or down, until it is one not seen before
+        const bd = BUILDS3[(times + w + tries) % BUILDS3.length], sz = Math.max(6, sz0 + [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1][tries]);
+        dims = [0, 1, 2].map(a => sz * e[1 + a] * (thin && a === 1 ? 1 : bd[a]));
+        const fit = Math.min(1, 18 / Math.max(...dims));                         // never so big that its cells get too small to tap
+        dims = dims.map((q, a) => Math.max(thin && a === 1 ? 3 : 4, Math.round(q * fit)));
+        key = sh + ':' + dims.join('x');
+        if (!D.used.has(key)) break;
+      }
+      D.used.add(key);
+      out.push([sh, dims]);
+    }
+    D.vols[w] = out;
+  }
+  return D.vols[v];
+}
 function volume3(v) {
   if (v < VOLUMES3.length) return VOLUMES3[v];
   const g = v - VOLUMES3.length, lap = Math.floor(v / MONUMENTS3.length), r = rngFrom(0x2f6b + v * 7919);
   const m = MONUMENTS3[v % MONUMENTS3.length], up = 1;
   const mono = [m[0], Math.round(m[1] * up), Math.round(m[2] * up), Math.round(m[3] * up), m[4] + (lap ? ' ' + ROMAN3[Math.min(lap, ROMAN3.length - 1)] : '')];
-  const rule = VOL_RULES3[g % VOL_RULES3.length], lib = LIB3.slice();
-  for (let i = lib.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [lib[i], lib[j]] = [lib[j], lib[i]]; }
-  const blocks = [];
+  const rule = VOL_RULES3[g % VOL_RULES3.length];
+  const blocks = [], dealt = deal3(v);
   for (let k = 0; k < 9; k++) {
-    const e = lib[k], sz = Math.min(e[0] === 'menger' ? 8 : 15, 8 + Math.floor(k / 2) + Math.min(4, Math.floor(g / 2))), f = rule.f(k);       // tunnels stay short enough to see into
-    if (f.s) { const S = Math.max(6, sz - 2); blocks.push(['box', S, S, S, { s: [[S - 2, S - 2, S - 2]], t: f.t || 0, d: k === 8 ? 1 : 0 }]); continue; }
-    const dims = [e[1], e[2], e[3]].map(q => Math.max(e[0] === 'heart3' || e[0] === 'star3' || e[0] === 'gate' || e[0] === 'ushape' || e[0] === 'hshape' ? 3 : 4, Math.round(sz * q)));
-    blocks.push([e[0], dims[0], dims[1], dims[2], Object.assign({}, f, { d: k === 5 || k === 8 ? 1 : 0, s: undefined })]);
+    const [sh, dims] = dealt[k], f = rule.f(k);
+    // a block with another inside: the inside is a plainer shape, a size or two smaller every way
+    const inner = f.s && Math.min(...dims) >= 8 ? [[Math.min(...dims) - 3, Math.min(...dims) - 3, Math.min(...dims) - 3, INSIDE3[(v + k) % INSIDE3.length]]] : undefined;      // (a thin shape has no room inside)
+    blocks.push([sh, dims[0], dims[1], dims[2], Object.assign({}, f, { d: k === 5 || k === 8 ? 1 : 0, s: inner })]);
   }
   return { name: VOL_NAMES3[g % VOL_NAMES3.length] + (g >= VOL_NAMES3.length ? ' ' + ROMAN3[Math.min(Math.floor(g / VOL_NAMES3.length), ROMAN3.length - 1)] : ''),
            sub: rule.sub, theme: SOLID_THEMES[(v * 5 + 3) % SOLID_THEMES.length], mono, blocks };
@@ -3171,7 +3224,7 @@ function hud(heartHit) {
     if (heartHit && i === hearts) { void el.getBoundingClientRect(); el.classList.add('hit'); }
   });
   const cn = $('count'), was = cn.textContent, gold = goldNow();
-  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = (gold.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + gold.par; }
+  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = (gold.taps === 1 ? 'move' : 'moves') + (S3 ? ' \u00b7 best ' : ' \u00b7 it can be done in ') + gold.par; }      // (on a block the tools need the room)
   else { cn.textContent = total - left; $('countOf').textContent = 'of ' + total + ' cleared'; }
   if (was !== cn.textContent && (gold ? gold.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
   $('fill').style.width = (gold ? Math.min(1, gold.taps / gold.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
@@ -3293,11 +3346,35 @@ function depart(A, end, ln, now) {
   syncUndo();
   kick(A.T + 700);
 }
+/* ---------- tools on the blocks ---------- */
+const TOOLS = { lantern: { name: 'Lantern', btn: 'lanternBtn', n: 'lanternN' }, eraser: { name: 'Eraser', btn: 'eraserBtn', n: 'eraserN' } };
+function syncTools() {
+  const on = !!S3 && mode === 'solid', t = save.tools || {};
+  for (const k in TOOLS) {
+    const b = $(TOOLS[k].btn), n = t[k] | 0;
+    b.hidden = !on; $(TOOLS[k].n).textContent = n;
+    b.disabled = !on || over || n <= 0;
+    b.classList.toggle('on', on && ((k === 'eraser' && !!S3.erasing) || (k === 'lantern' && !!S3.lamp && performance.now() < S3.lamp.until)));
+  }
+}
+function giveTool(k, n, quiet) {
+  if (!save.tools) save.tools = {};
+  const was = save.tools[k] | 0, now = Math.min(9, was + n);
+  if (now === was) return 0;
+  save.tools[k] = now; persist(); syncTools();
+  const b = $(TOOLS[k].btn); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  if (!quiet) showToast('You earned ' + (now - was === 1 ? 'a ' + TOOLS[k].name : (now - was) + ' ' + TOOLS[k].name + 's') + '.', 2600);
+  return now - was;
+}
+$('lanternBtn').addEventListener('click', () => { audio(); if (S3) lantern3(); });
+$('eraserBtn').addEventListener('click', () => { audio(); if (S3) eraserArm3(); });
+
 /* ---------- taking a move back, on pages where the order matters ---------- */
 function syncUndo() {
   const b = $('undoBtn');
   b.hidden = !!S3 || !L || !L.undo;
   b.disabled = over || !hist.length;
+  syncTools();
 }
 function undoMove() {
   if (over || S3 || !L || !hist.length) return;
@@ -3447,6 +3524,8 @@ function finish() {
       kicker = S3.big ? S3.name : (S3.gold ? 'Gold block ' : S3.dense ? 'Dense block ' : 'Block ') + n;
       if (S3.big && save.mruns) delete save.mruns[n];
       noteText = freed || (miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.');
+      if (S3.big) { const got = giveTool('lantern', 3, true); if (got) noteText += ' Earned ' + got + (got === 1 ? ' Lantern.' : ' Lanterns.'); }
+      if (miss === 0 && !hinted) { const got = giveTool('eraser', 1, true); if (got) noteText += ' Done clean with no help: you earned an Eraser.'; }
       nextText = 'Next block';
     }
     if (!calm) finale3();                                 // it unfolds, or comes apart
@@ -4478,6 +4557,7 @@ function goalsInit() {
   if (!save.times || typeof save.times !== 'object') save.times = {};
   if (!save.dblock || typeof save.dblock !== 'object') save.dblock = { date: '', stars: 0, ms: 0 };
   if (!save.mruns || typeof save.mruns !== 'object') save.mruns = {};
+  if (!save.tools || typeof save.tools !== 'object') save.tools = { lantern: 1, eraser: 1 };          // tools for the blocks, earned and never sold
   if (!(save.gen >= 9)) {                                // every page and block was redrawn with longer arrows: anything half done starts again, and old best times do not compare
     if (save.gen !== undefined || (save.best | 0) > 1 || (save.blockBest | 0) > 1) save.redrawn = 1;       // someone who has been playing is told once
     save.gen = 9; save.run = null; save.dailyRun = null; save.mruns = {}; save.times = {};
@@ -4863,7 +4943,7 @@ function openSolid(num) {
   hideToast();
   // a block may have others inside it: every shell is made now, so the count on the page is for the lot
   const specs = [spec];
-  (spec.shells || []).forEach((d, i) => specs.push(Object.assign({}, spec, { shape: 'box', X: d[0], Y: d[1], Z: d[2], shells: null, tapes: Math.min(spec.tapes | 0, 1), gates: Math.min(spec.gates | 0, 2), clocks: 0, seed: (spec.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0 })));
+  (spec.shells || []).forEach((d, i) => specs.push(Object.assign({}, spec, { shape: d[3] || 'box', X: d[0], Y: d[1], Z: d[2], shells: null, tapes: Math.min(spec.tapes | 0, 1), gates: Math.min(spec.gates | 0, 2), clocks: 0, seed: (spec.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0 })));
   const now = performance.now();
   run3 = { specs, gens: specs.map(generateSolid), k: 0 };
   ghost3 = null;
@@ -4889,7 +4969,7 @@ function openSolid(num) {
   measure();
   $('gl').hidden = !GL3; $('net').hidden = false;
   document.documentElement.classList.add('solid');
-  fit3(); syncFit(); hud(); kick(INTRO + 1500 + lead);
+  fit3(); syncFit(); hud(); syncUndo(); kick(INTRO + 1500 + lead);
   if (S3.gold) {                                          // a gold block comes to rest with its gold arrow in view
     const Rt = S3.anim ? S3.anim.Rt : S3.R, V = nearestView3(Rt, v => { const q = spot3(S3.gold.target, v, true); return q && q.head; }) || nearestView3(Rt, v => !!spot3(S3.gold.target, v, true));
     if (V && V !== Rt) { if (S3.anim) { S3.anim.Rt = V; S3.anim.R0 = S3.R = m3mul(rotY3(-1.25), V); } else S3.R = V.slice(); }
@@ -4903,6 +4983,7 @@ function openSolid(num) {
   else if (S3.arrows.some(A => A.two) && !save.seen.t_two) toastOnce('two', 'An arrow with a head at each end may leave by either one.');
   else if (G.taped) toastOnce('tape', 'Highlighted edges are taped down: an arrow that reaches one carries on round the corner.');
   else if (spec.dense) toastOnce('dense', 'A dense block: shorter arrows, and many more of them.');
+  else if (!daily) toastOnce('tools', 'New: tools. The Lantern lights every arrow that can move, the Eraser lifts any one arrow off. Earn more with runs of ten and clean blocks.');
 }
 /* One shell of the block being played (0 is the outside). A block found inside another starts as its shell stood. */
 let run3 = null, ghost3 = null;
@@ -5129,6 +5210,61 @@ function juice3(A, now, before, run) {
   if (T.fx.length > 30) T.fx.splice(0, T.fx.length - 30);
   kick(A.T + 900);
 }
+/* ---------- tools ---------- */
+// the lantern: for a few seconds every arrow that can move right now is lit, on every side
+function lantern3() {
+  const T = S3, now = performance.now();
+  if (!T || over || T.fin || !(save.tools.lantern > 0)) return;
+  if (T.lamp && now < T.lamp.until) return;
+  const set = new Set(open3());
+  if (!set.size) { showToast('Nothing can move just now.', 2200); return; }
+  save.tools.lantern--; persist();
+  hinted = true; T.erasing = false;
+  T.lamp = { t0: now, until: now + 6000, set };
+  for (const i of set) T.arrows[i].lampAt = now;
+  buzz(12); sfx.lift(0.12); syncTools(); kick(6800);
+  setTimeout(() => { if (S3 === T) { for (const i of T.lamp ? T.lamp.set : []) T.arrows[i].lampAt = performance.now(); syncTools(); kick(800); } }, 6000);
+}
+function relight3(now) {                                  // after a move, what the lantern lights is brought up to date
+  const T = S3, L3 = T.lamp;
+  if (!L3 || now >= L3.until) return;
+  const set = new Set(open3());
+  for (const i of set) if (!L3.set.has(i)) T.arrows[i].lampAt = now;
+  for (const i of L3.set) if (!set.has(i)) T.arrows[i].lampAt = now;
+  L3.set = set;
+}
+// the eraser: armed, the next arrow touched is lifted off the block, wherever it is stuck
+function eraserArm3() {
+  const T = S3;
+  if (!T || over || T.fin || !(save.tools.eraser > 0)) return;
+  T.erasing = !T.erasing;
+  if (T.erasing) { showToast('Tap any arrow to lift it off the block.', 3200); buzz(8); }
+  else hideToast();
+  syncTools();
+}
+function erase3(i, now) {
+  const T = S3, A = T.arrows[i];
+  if (T.gold && i === T.gold.target) { showToast('The gold arrow has to find its own way out.', 2600); return; }
+  T.erasing = false;
+  save.tools.eraser--; persist();
+  hinted = true; hint = -1;
+  for (const c of A.cells) T.occ[c] = -1;
+  A.state = 'lift'; A.t = now; A.T = calm ? 1 : 560;
+  left--; moves++; T.rem--;
+  if (T.gold) T.gold.taps++;
+  if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = true; g.openAt = now + 200; sfx.lift(0.2); }
+  A.timer = 0; A.late = false;
+  if (!calm) {
+    const mid = A.rest.P[Math.min(A.rest.P.length - 1, A.k)], C = T.box.cells[A.cells[A.k >> 1]], n = C.n;
+    T.fx.push({ kind: 'crumbs', P: (A.rest.P[A.k] ? A.rest.P[A.k >> 1] || mid : mid).slice(), n, t0: now, col: rgb(inkOf3(A)), seed: i * 17 + moves });
+  }
+  buzz([10, 30, 10]); sfx.lift(0.1);
+  hud(); drawNet3(); relight3(now); syncTools();
+  if (T.big && left > 0) saveMono3();
+  if (left === 0 || (T.gold && i === T.gold.target)) finish();
+  else if (T.rem === 0) shellOut3();
+  kick(1400);
+}
 /* the finished block goes up in a burst of its own inks */
 function burst3(now) {
   const T = S3, cols = [...new Set(T.arrows.map(A => rgb(inkOf3(A))))];
@@ -5166,6 +5302,22 @@ function drawFx3(c, R, now) {
         c.moveTo(p[0] + T.ox + rad, p[1] + T.oy); c.arc(p[0] + T.ox, p[1] + T.oy, rad, 0, TAU);
       }
       c.fill();
+    } else if (f.kind === 'crumbs') {                        // eraser crumbs, brushed up off the paper
+      const e = (now - f.t0) / (650 * fxSlow);
+      if (e >= 1) continue;
+      live = true;
+      if (e < 0 || m3vec(R, AX3[f.n])[2] < -0.1) continue;
+      const n = AX3[f.n], q = 1 - Math.pow(1 - e, 2);
+      let r = f.seed * 9301 + 49297;
+      const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+      for (let i = 0; i < 12; i++) {
+        const a = rnd() * TAU, go = (0.3 + rnd() * 1.1) * q, rise = (0.4 + rnd() * 0.9) * q - 0.9 * e * e;
+        const t1 = [n[1], n[2], n[0]], t2 = [n[2], n[0], n[1]];
+        const P = [0, 1, 2].map(k => f.P[k] + Math.cos(a) * go * t1[k] + Math.sin(a) * go * t2[k] + rise * n[k]);
+        const p = proj3(R, P), rad = (0.045 + rnd() * 0.06) * s * p[2] * (1 - 0.5 * e);
+        c.globalAlpha = 0.85 * (1 - e); c.fillStyle = i % 3 ? 'rgb(232,154,160)' : f.col;
+        c.beginPath(); c.ellipse(p[0] + T.ox, p[1] + T.oy, rad * 1.5, rad, a, 0, TAU); c.fill();
+      }
     } else if (f.kind === 'burst') {
       const t = (now - f.t0) / (1000 * fxSlow);
       if (t >= 1.5) continue;
@@ -5198,6 +5350,7 @@ function tap3(i, x, y) {
   if (over || !A || A.state !== 'idle' || T.fin) return;
   const now = performance.now();
   if (!playFrom) playFrom = now;
+  if (T.erasing) { erase3(i, now); return; }
   if (hint === i) hint = -1;
   if (!$('toast').hidden && now - toastAt > 1600) hideToast();
   if (A.two) {                                           // two heads: it goes by the end that was touched if that is free, else by the other if that is
@@ -5243,6 +5396,7 @@ function tap3(i, x, y) {
   sfx.go(combo); buzz(10);
   if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = true; g.openAt = now + 140; sfx.lift(0.14); }      // its seal lifts
   if (!calm) juice3(A, now, freeBefore, combo);
+  if (combo + 1 >= 10 && (combo + 1) % 10 === 0) giveTool('lantern', 1);     // every ten in a row earns a lantern
   let late = 0, close = false;                           // every arrow that leaves is a move off each countdown
   A.timer = 0;
   for (const B of T.arrows) {
@@ -5259,6 +5413,7 @@ function tap3(i, x, y) {
   } else if (close) sfx.tick();
   hud(late > 0);
   drawNet3();
+  relight3(now);
   if (T.big && left > 0) saveMono3();
   if (dead && left > 0) lose(700);
   else if (left === 0 || (T.gold && i === T.gold.target)) finish();
@@ -5267,7 +5422,7 @@ function tap3(i, x, y) {
 }
 function saveMono3() {
   const T = S3, gone = [];
-  T.arrows.forEach((A, i) => { if (A.state === 'out' || A.state === 'gone') gone.push(i); });
+  T.arrows.forEach((A, i) => { if (A.state === 'out' || A.state === 'gone' || A.state === 'lift') gone.push(i); });
   if (!save.mruns || typeof save.mruns !== 'object') save.mruns = {};
   save.mruns[blockNo] = { sig: T.sig, gone, total: T.arrows.length, miss: mistakes, ms: Math.round(playMs()) };
   persist();
@@ -5352,6 +5507,10 @@ function look3(A, idx, now) {
     air = Math.max(0, off + A.k - A.laneLen - 0.5);                   // how far its head is past the edge
     if (off > clear) alpha = clamp(1 - (off - clear) / (FLY3 * 0.9), 0, 1);
     live = true;
+  } else if (A.state === 'lift') {                        // rubbed out: it swells a little and fades from the paper
+    const p = (now - A.t) / A.T;
+    if (p >= 1) { A.state = 'gone'; A.live = false; return null; }
+    alpha = 1 - p * p; lw *= 1 + 0.5 * p; live = true;
   } else if (A.state === 'bump') {
     const e = now - A.t;
     if (e < A.T1) { const q = e / A.T1; off = A.reach * q * q; }
@@ -5369,6 +5528,11 @@ function look3(A, idx, now) {
   if (stopped > 0) col = blend(col, RED, stopped);
   if (A.timer > 0 || A.late) { const tk = now - A.tickAt; if (tk > -30 && tk < 280) live = true; }
   if (idx === hint) { live = true; if (now >= hintFrom) glow = 0.6 + 0.4 * Math.sin((now - hintFrom) / 130); }
+  const lamp = S3.lamp;
+  if (lamp && A.state === 'idle' && now < lamp.until + 120) {          // in the lantern's light: a steady wash of highlighter
+    if (lamp.set.has(idx)) glow = Math.max(glow, 0.62 * clamp((now - lamp.t0) / 260, 0, 1) * clamp((lamp.until - now) / 500, 0, 1));
+    if (now - (A.lampAt || -1e9) < 280 || now - lamp.t0 < 300 || lamp.until - now < 520) live = true;
+  }
   if (idx === pressed) { lw *= 1.4; live = true; }
   A.live = live;
   let geo;

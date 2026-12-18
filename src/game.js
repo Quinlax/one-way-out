@@ -774,7 +774,7 @@ function hud(heartHit) {
     if (heartHit && i === hearts) { void el.getBoundingClientRect(); el.classList.add('hit'); }
   });
   const cn = $('count'), was = cn.textContent, gold = goldNow();
-  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = (gold.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + gold.par; }
+  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = (gold.taps === 1 ? 'move' : 'moves') + (S3 ? ' \u00b7 best ' : ' \u00b7 it can be done in ') + gold.par; }      // (on a block the tools need the room)
   else { cn.textContent = total - left; $('countOf').textContent = 'of ' + total + ' cleared'; }
   if (was !== cn.textContent && (gold ? gold.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
   $('fill').style.width = (gold ? Math.min(1, gold.taps / gold.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
@@ -896,11 +896,35 @@ function depart(A, end, ln, now) {
   syncUndo();
   kick(A.T + 700);
 }
+/* ---------- tools on the blocks ---------- */
+const TOOLS = { lantern: { name: 'Lantern', btn: 'lanternBtn', n: 'lanternN' }, eraser: { name: 'Eraser', btn: 'eraserBtn', n: 'eraserN' } };
+function syncTools() {
+  const on = !!S3 && mode === 'solid', t = save.tools || {};
+  for (const k in TOOLS) {
+    const b = $(TOOLS[k].btn), n = t[k] | 0;
+    b.hidden = !on; $(TOOLS[k].n).textContent = n;
+    b.disabled = !on || over || n <= 0;
+    b.classList.toggle('on', on && ((k === 'eraser' && !!S3.erasing) || (k === 'lantern' && !!S3.lamp && performance.now() < S3.lamp.until)));
+  }
+}
+function giveTool(k, n, quiet) {
+  if (!save.tools) save.tools = {};
+  const was = save.tools[k] | 0, now = Math.min(9, was + n);
+  if (now === was) return 0;
+  save.tools[k] = now; persist(); syncTools();
+  const b = $(TOOLS[k].btn); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  if (!quiet) showToast('You earned ' + (now - was === 1 ? 'a ' + TOOLS[k].name : (now - was) + ' ' + TOOLS[k].name + 's') + '.', 2600);
+  return now - was;
+}
+$('lanternBtn').addEventListener('click', () => { audio(); if (S3) lantern3(); });
+$('eraserBtn').addEventListener('click', () => { audio(); if (S3) eraserArm3(); });
+
 /* ---------- taking a move back, on pages where the order matters ---------- */
 function syncUndo() {
   const b = $('undoBtn');
   b.hidden = !!S3 || !L || !L.undo;
   b.disabled = over || !hist.length;
+  syncTools();
 }
 function undoMove() {
   if (over || S3 || !L || !hist.length) return;
@@ -1050,6 +1074,8 @@ function finish() {
       kicker = S3.big ? S3.name : (S3.gold ? 'Gold block ' : S3.dense ? 'Dense block ' : 'Block ') + n;
       if (S3.big && save.mruns) delete save.mruns[n];
       noteText = freed || (miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.');
+      if (S3.big) { const got = giveTool('lantern', 3, true); if (got) noteText += ' Earned ' + got + (got === 1 ? ' Lantern.' : ' Lanterns.'); }
+      if (miss === 0 && !hinted) { const got = giveTool('eraser', 1, true); if (got) noteText += ' Done clean with no help: you earned an Eraser.'; }
       nextText = 'Next block';
     }
     if (!calm) finale3();                                 // it unfolds, or comes apart

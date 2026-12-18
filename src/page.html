@@ -122,7 +122,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 /* how many arrows the current pull has taken, written over a swipe of highlighter */
 #pull{position:relative;isolation:isolate;margin-left:auto;display:flex;align-items:baseline;gap:5px;padding:0 3px;color:var(--hi-ink);animation:pullin .16s ease-out}
 #pull[hidden]{display:none}
-.prog-top{white-space:nowrap}
+.prog-top{white-space:nowrap;min-width:0}
+#countOf{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .prog-top:has(#pull:not([hidden])) #countOf{display:none}
 #pull::before{content:"";position:absolute;z-index:-1;left:-5px;right:-5px;top:3px;bottom:-4px;background:var(--hi);border-radius:3px 9px 4px 8px;transform:rotate(-1.5deg)}
 #pull b{font:italic 500 23px/1 var(--display);font-variant-numeric:lining-nums}
@@ -139,6 +140,15 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .hint:active::before{filter:brightness(.93)}
 .undo{height:48px;padding:0 10px;background:none;border:0;color:var(--ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
 .undo[hidden]{display:none}
+/* tools on the blocks: a lantern and an eraser, each with how many are left */
+.tool{position:relative;z-index:0;display:grid;place-items:center;flex:none;width:42px;height:48px;padding:0;background:none;border:0;color:var(--ink)}
+.tool[hidden]{display:none}
+.tool svg{width:25px;height:25px;display:block}
+.tool b{position:absolute;right:1px;top:5px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--ink);color:var(--card);font:700 10px/16px var(--body);text-align:center;font-variant-numeric:lining-nums}
+.tool:disabled{opacity:.3}
+.tool.on::before{content:"";position:absolute;z-index:-1;left:3px;right:3px;top:9px;bottom:8px;background:var(--hi);border-radius:4px 10px 5px 9px;transform:rotate(-2deg)}
+.tool.pop{animation:toolpop .6s cubic-bezier(.3,1.7,.5,1)}
+@keyframes toolpop{0%{transform:scale(1)}30%{transform:scale(1.35) rotate(-8deg)}100%{transform:scale(1)}}
 .hint:disabled{opacity:.45;letter-spacing:.14em}
 #hearts.one>:nth-child(n+2){display:none}
 .undo:disabled{opacity:.28}
@@ -156,6 +166,14 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     </div>
     <button class="icon-btn" id="fitBtn" type="button" aria-label="Show the whole page" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+    </button>
+    <button class="tool" id="lanternBtn" type="button" aria-label="Lantern: light every arrow that can move" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v2M9.5 4.5h5M8.5 7.5h7M9 7.5l-1.2 9.5h8.4L15 7.5M8.5 19.5h7M12 10.5v3.5"/><path d="M3.5 10l1.6.8M20.5 10l-1.6.8M4.5 15.5l1.4-.4M19.5 15.5l-1.4-.4" stroke-width="1.4"/></svg>
+      <b id="lanternN">0</b>
+    </button>
+    <button class="tool" id="eraserBtn" type="button" aria-label="Eraser: lift one arrow off" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 4.8l5.6 5.6a1.6 1.6 0 0 1 0 2.3L12 19.9H7.6L4.8 17.1a1.6 1.6 0 0 1 0-2.3l6.5-6.5 2.3-3.5z"/><path d="M9.2 10.9l5.9 5.9M11.6 19.9H20"/></svg>
+      <b id="eraserN">0</b>
     </button>
     <button class="undo" id="undoBtn" type="button" hidden>Undo</button>
     <button class="hint" id="hintBtn" type="button">Hint</button>

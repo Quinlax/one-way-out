@@ -255,7 +255,7 @@ function openSolid(num) {
   hideToast();
   // a block may have others inside it: every shell is made now, so the count on the page is for the lot
   const specs = [spec];
-  (spec.shells || []).forEach((d, i) => specs.push(Object.assign({}, spec, { shape: 'box', X: d[0], Y: d[1], Z: d[2], shells: null, tapes: Math.min(spec.tapes | 0, 1), gates: Math.min(spec.gates | 0, 2), clocks: 0, seed: (spec.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0 })));
+  (spec.shells || []).forEach((d, i) => specs.push(Object.assign({}, spec, { shape: d[3] || 'box', X: d[0], Y: d[1], Z: d[2], shells: null, tapes: Math.min(spec.tapes | 0, 1), gates: Math.min(spec.gates | 0, 2), clocks: 0, seed: (spec.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0 })));
   const now = performance.now();
   run3 = { specs, gens: specs.map(generateSolid), k: 0 };
   ghost3 = null;
@@ -281,7 +281,7 @@ function openSolid(num) {
   measure();
   $('gl').hidden = !GL3; $('net').hidden = false;
   document.documentElement.classList.add('solid');
-  fit3(); syncFit(); hud(); kick(INTRO + 1500 + lead);
+  fit3(); syncFit(); hud(); syncUndo(); kick(INTRO + 1500 + lead);
   if (S3.gold) {                                          // a gold block comes to rest with its gold arrow in view
     const Rt = S3.anim ? S3.anim.Rt : S3.R, V = nearestView3(Rt, v => { const q = spot3(S3.gold.target, v, true); return q && q.head; }) || nearestView3(Rt, v => !!spot3(S3.gold.target, v, true));
     if (V && V !== Rt) { if (S3.anim) { S3.anim.Rt = V; S3.anim.R0 = S3.R = m3mul(rotY3(-1.25), V); } else S3.R = V.slice(); }
@@ -295,6 +295,7 @@ function openSolid(num) {
   else if (S3.arrows.some(A => A.two) && !save.seen.t_two) toastOnce('two', 'An arrow with a head at each end may leave by either one.');
   else if (G.taped) toastOnce('tape', 'Highlighted edges are taped down: an arrow that reaches one carries on round the corner.');
   else if (spec.dense) toastOnce('dense', 'A dense block: shorter arrows, and many more of them.');
+  else if (!daily) toastOnce('tools', 'New: tools. The Lantern lights every arrow that can move, the Eraser lifts any one arrow off. Earn more with runs of ten and clean blocks.');
 }
 /* One shell of the block being played (0 is the outside). A block found inside another starts as its shell stood. */
 let run3 = null, ghost3 = null;
@@ -521,6 +522,61 @@ function juice3(A, now, before, run) {
   if (T.fx.length > 30) T.fx.splice(0, T.fx.length - 30);
   kick(A.T + 900);
 }
+/* ---------- tools ---------- */
+// the lantern: for a few seconds every arrow that can move right now is lit, on every side
+function lantern3() {
+  const T = S3, now = performance.now();
+  if (!T || over || T.fin || !(save.tools.lantern > 0)) return;
+  if (T.lamp && now < T.lamp.until) return;
+  const set = new Set(open3());
+  if (!set.size) { showToast('Nothing can move just now.', 2200); return; }
+  save.tools.lantern--; persist();
+  hinted = true; T.erasing = false;
+  T.lamp = { t0: now, until: now + 6000, set };
+  for (const i of set) T.arrows[i].lampAt = now;
+  buzz(12); sfx.lift(0.12); syncTools(); kick(6800);
+  setTimeout(() => { if (S3 === T) { for (const i of T.lamp ? T.lamp.set : []) T.arrows[i].lampAt = performance.now(); syncTools(); kick(800); } }, 6000);
+}
+function relight3(now) {                                  // after a move, what the lantern lights is brought up to date
+  const T = S3, L3 = T.lamp;
+  if (!L3 || now >= L3.until) return;
+  const set = new Set(open3());
+  for (const i of set) if (!L3.set.has(i)) T.arrows[i].lampAt = now;
+  for (const i of L3.set) if (!set.has(i)) T.arrows[i].lampAt = now;
+  L3.set = set;
+}
+// the eraser: armed, the next arrow touched is lifted off the block, wherever it is stuck
+function eraserArm3() {
+  const T = S3;
+  if (!T || over || T.fin || !(save.tools.eraser > 0)) return;
+  T.erasing = !T.erasing;
+  if (T.erasing) { showToast('Tap any arrow to lift it off the block.', 3200); buzz(8); }
+  else hideToast();
+  syncTools();
+}
+function erase3(i, now) {
+  const T = S3, A = T.arrows[i];
+  if (T.gold && i === T.gold.target) { showToast('The gold arrow has to find its own way out.', 2600); return; }
+  T.erasing = false;
+  save.tools.eraser--; persist();
+  hinted = true; hint = -1;
+  for (const c of A.cells) T.occ[c] = -1;
+  A.state = 'lift'; A.t = now; A.T = calm ? 1 : 560;
+  left--; moves++; T.rem--;
+  if (T.gold) T.gold.taps++;
+  if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = true; g.openAt = now + 200; sfx.lift(0.2); }
+  A.timer = 0; A.late = false;
+  if (!calm) {
+    const mid = A.rest.P[Math.min(A.rest.P.length - 1, A.k)], C = T.box.cells[A.cells[A.k >> 1]], n = C.n;
+    T.fx.push({ kind: 'crumbs', P: (A.rest.P[A.k] ? A.rest.P[A.k >> 1] || mid : mid).slice(), n, t0: now, col: rgb(inkOf3(A)), seed: i * 17 + moves });
+  }
+  buzz([10, 30, 10]); sfx.lift(0.1);
+  hud(); drawNet3(); relight3(now); syncTools();
+  if (T.big && left > 0) saveMono3();
+  if (left === 0 || (T.gold && i === T.gold.target)) finish();
+  else if (T.rem === 0) shellOut3();
+  kick(1400);
+}
 /* the finished block goes up in a burst of its own inks */
 function burst3(now) {
   const T = S3, cols = [...new Set(T.arrows.map(A => rgb(inkOf3(A))))];
@@ -558,6 +614,22 @@ function drawFx3(c, R, now) {
         c.moveTo(p[0] + T.ox + rad, p[1] + T.oy); c.arc(p[0] + T.ox, p[1] + T.oy, rad, 0, TAU);
       }
       c.fill();
+    } else if (f.kind === 'crumbs') {                        // eraser crumbs, brushed up off the paper
+      const e = (now - f.t0) / (650 * fxSlow);
+      if (e >= 1) continue;
+      live = true;
+      if (e < 0 || m3vec(R, AX3[f.n])[2] < -0.1) continue;
+      const n = AX3[f.n], q = 1 - Math.pow(1 - e, 2);
+      let r = f.seed * 9301 + 49297;
+      const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+      for (let i = 0; i < 12; i++) {
+        const a = rnd() * TAU, go = (0.3 + rnd() * 1.1) * q, rise = (0.4 + rnd() * 0.9) * q - 0.9 * e * e;
+        const t1 = [n[1], n[2], n[0]], t2 = [n[2], n[0], n[1]];
+        const P = [0, 1, 2].map(k => f.P[k] + Math.cos(a) * go * t1[k] + Math.sin(a) * go * t2[k] + rise * n[k]);
+        const p = proj3(R, P), rad = (0.045 + rnd() * 0.06) * s * p[2] * (1 - 0.5 * e);
+        c.globalAlpha = 0.85 * (1 - e); c.fillStyle = i % 3 ? 'rgb(232,154,160)' : f.col;
+        c.beginPath(); c.ellipse(p[0] + T.ox, p[1] + T.oy, rad * 1.5, rad, a, 0, TAU); c.fill();
+      }
     } else if (f.kind === 'burst') {
       const t = (now - f.t0) / (1000 * fxSlow);
       if (t >= 1.5) continue;
@@ -590,6 +662,7 @@ function tap3(i, x, y) {
   if (over || !A || A.state !== 'idle' || T.fin) return;
   const now = performance.now();
   if (!playFrom) playFrom = now;
+  if (T.erasing) { erase3(i, now); return; }
   if (hint === i) hint = -1;
   if (!$('toast').hidden && now - toastAt > 1600) hideToast();
   if (A.two) {                                           // two heads: it goes by the end that was touched if that is free, else by the other if that is
@@ -635,6 +708,7 @@ function tap3(i, x, y) {
   sfx.go(combo); buzz(10);
   if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = true; g.openAt = now + 140; sfx.lift(0.14); }      // its seal lifts
   if (!calm) juice3(A, now, freeBefore, combo);
+  if (combo + 1 >= 10 && (combo + 1) % 10 === 0) giveTool('lantern', 1);     // every ten in a row earns a lantern
   let late = 0, close = false;                           // every arrow that leaves is a move off each countdown
   A.timer = 0;
   for (const B of T.arrows) {
@@ -651,6 +725,7 @@ function tap3(i, x, y) {
   } else if (close) sfx.tick();
   hud(late > 0);
   drawNet3();
+  relight3(now);
   if (T.big && left > 0) saveMono3();
   if (dead && left > 0) lose(700);
   else if (left === 0 || (T.gold && i === T.gold.target)) finish();
@@ -659,7 +734,7 @@ function tap3(i, x, y) {
 }
 function saveMono3() {
   const T = S3, gone = [];
-  T.arrows.forEach((A, i) => { if (A.state === 'out' || A.state === 'gone') gone.push(i); });
+  T.arrows.forEach((A, i) => { if (A.state === 'out' || A.state === 'gone' || A.state === 'lift') gone.push(i); });
   if (!save.mruns || typeof save.mruns !== 'object') save.mruns = {};
   save.mruns[blockNo] = { sig: T.sig, gone, total: T.arrows.length, miss: mistakes, ms: Math.round(playMs()) };
   persist();
@@ -744,6 +819,10 @@ function look3(A, idx, now) {
     air = Math.max(0, off + A.k - A.laneLen - 0.5);                   // how far its head is past the edge
     if (off > clear) alpha = clamp(1 - (off - clear) / (FLY3 * 0.9), 0, 1);
     live = true;
+  } else if (A.state === 'lift') {                        // rubbed out: it swells a little and fades from the paper
+    const p = (now - A.t) / A.T;
+    if (p >= 1) { A.state = 'gone'; A.live = false; return null; }
+    alpha = 1 - p * p; lw *= 1 + 0.5 * p; live = true;
   } else if (A.state === 'bump') {
     const e = now - A.t;
     if (e < A.T1) { const q = e / A.T1; off = A.reach * q * q; }
@@ -761,6 +840,11 @@ function look3(A, idx, now) {
   if (stopped > 0) col = blend(col, RED, stopped);
   if (A.timer > 0 || A.late) { const tk = now - A.tickAt; if (tk > -30 && tk < 280) live = true; }
   if (idx === hint) { live = true; if (now >= hintFrom) glow = 0.6 + 0.4 * Math.sin((now - hintFrom) / 130); }
+  const lamp = S3.lamp;
+  if (lamp && A.state === 'idle' && now < lamp.until + 120) {          // in the lantern's light: a steady wash of highlighter
+    if (lamp.set.has(idx)) glow = Math.max(glow, 0.62 * clamp((now - lamp.t0) / 260, 0, 1) * clamp((lamp.until - now) / 500, 0, 1));
+    if (now - (A.lampAt || -1e9) < 280 || now - lamp.t0 < 300 || lamp.until - now < 520) live = true;
+  }
   if (idx === pressed) { lw *= 1.4; live = true; }
   A.live = live;
   let geo;

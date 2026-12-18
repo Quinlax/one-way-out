@@ -25,6 +25,7 @@ function goalsInit() {
   if (!save.times || typeof save.times !== 'object') save.times = {};
   if (!save.dblock || typeof save.dblock !== 'object') save.dblock = { date: '', stars: 0, ms: 0 };
   if (!save.mruns || typeof save.mruns !== 'object') save.mruns = {};
+  if (!save.tools || typeof save.tools !== 'object') save.tools = { lantern: 1, eraser: 1 };          // tools for the blocks, earned and never sold
   if (!(save.gen >= 9)) {                                // every page and block was redrawn with longer arrows: anything half done starts again, and old best times do not compare
     if (save.gen !== undefined || (save.best | 0) > 1 || (save.blockBest | 0) > 1) save.redrawn = 1;       // someone who has been playing is told once
     save.gen = 9; save.run = null; save.dailyRun = null; save.mruns = {}; save.times = {};

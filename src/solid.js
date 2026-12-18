@@ -433,17 +433,17 @@ function tighten3(B, arrows, spec, rnd, ban) {
    g seals, w share of two-headed arrows, c countdowns. */
 const VOLUMES3 = [
   { name: 'First Folds', sub: 'Plain shapes, to get the turn of them', theme: 'black', mono: ['pyramid', 21, 21, 11, 'The Pyramid'],
-    blocks: [['box', 3, 3, 3], ['box', 4, 4, 3], ['ell', 5, 4, 5], ['steps', 6, 4, 4], ['tower', 6, 6, 5], ['zig', 8, 8, 4], ['house', 7, 6, 7], ['box', 6, 6, 6], ['jack', 8, 8, 8, { d: 1 }]] },
+    blocks: [['box', 3, 3, 3], ['steps', 4, 3, 3], ['ell', 5, 4, 5], ['tee', 6, 4, 5], ['tower', 6, 6, 5], ['zig', 8, 8, 4], ['house', 7, 6, 7], ['ball', 7, 7, 7], ['jack', 8, 8, 8, { d: 1 }]] },
   { name: 'Walls', sub: 'Shapes with inside corners and holes', theme: 'blue', mono: ['keep', 15, 15, 11, 'The Keep'],
     blocks: [['ring', 5, 4, 5], ['arch', 7, 4, 6], ['ushape', 7, 4, 7], ['tee', 7, 4, 6], ['menger', 6, 6, 6], ['hshape', 8, 4, 8], ['gate', 11, 3, 8], ['cross', 8, 4, 8], ['table', 8, 8, 6, { d: 1 }]] },
   { name: 'Tape', sub: 'Taped edges carry an arrow round the corner', theme: 'kraft', mono: ['bridge', 25, 7, 10, 'The Bridge'],
     blocks: [['box', 5, 5, 5, { t: 1 }], ['house', 8, 7, 8, { t: 2 }], ['glass', 8, 8, 9, { t: 1 }], ['ell', 7, 5, 7, { t: 2 }], ['donut', 11, 11, 4, { t: 2 }], ['tower', 8, 8, 9, { d: 1, t: 2 }],
              ['steps', 9, 5, 6, { t: 2 }], ['arch', 9, 5, 7, { t: 3 }], ['chair', 8, 8, 11, { t: 3 }]] },
   { name: 'Shells', sub: 'Blocks inside blocks', theme: 'forest', mono: ['lighthouse', 13, 13, 22, 'The Lighthouse'],
-    blocks: [['box', 5, 5, 5, { s: [[3, 3, 3]] }], ['ball', 9, 9, 9, { t: 1 }], ['box', 6, 6, 6, { s: [[4, 4, 4]] }], ['octa', 11, 11, 11, { t: 1 }], ['box', 7, 7, 7, { s: [[5, 5, 5], [3, 3, 3]] }],
-             ['snow', 8, 8, 15, { d: 1, t: 2 }], ['box', 7, 7, 5, { d: 1, s: [[5, 5, 3]] }], ['shroom', 11, 11, 9, { t: 2 }], ['box', 8, 8, 8, { d: 1, s: [[6, 6, 6], [4, 4, 4]], t: 2 }]] },
+    blocks: [['box', 6, 6, 6, { s: [[4, 4, 4]] }], ['ball', 9, 9, 9, { t: 1 }], ['house', 9, 8, 9, { s: [[6, 6, 6, 'ball']] }], ['octa', 11, 11, 11, { t: 1 }], ['tower', 9, 9, 10, { s: [[7, 7, 8, 'cone'], [4, 4, 4]] }],
+             ['snow', 8, 8, 15, { d: 1, t: 2 }], ['glass', 9, 9, 10, { d: 1, s: [[6, 6, 6, 'jack']] }], ['shroom', 11, 11, 9, { t: 2 }], ['table', 10, 10, 8, { d: 1, s: [[6, 6, 6, 'octa'], [4, 4, 4]], t: 2 }]] },
   { name: 'Seals', sub: 'Red seals, and arrows with two heads', theme: 'blueprint', mono: ['whale', 27, 13, 11, 'The Whale'],
-    blocks: [['tower', 7, 7, 6, { g: 2 }], ['heart3', 11, 4, 10, { g: 2, w: 0.15 }], ['zig', 10, 10, 4, { g: 3, w: 0.2 }], ['star3', 13, 4, 13, { g: 3, t: 1 }], ['menger', 8, 8, 8, { g: 3, w: 0.2 }],
+    blocks: [['arch', 8, 5, 7, { g: 2 }], ['heart3', 11, 4, 10, { g: 2, w: 0.15 }], ['zig', 10, 10, 4, { g: 3, w: 0.2 }], ['star3', 13, 4, 13, { g: 3, t: 1 }], ['menger', 8, 8, 8, { g: 3, w: 0.2 }],
              ['cup3', 12, 8, 8, { d: 1, g: 4, w: 0.15 }], ['hshape', 9, 5, 9, { g: 3, t: 2, w: 0.2 }], ['house', 9, 8, 10, { g: 4, w: 0.15 }], ['jack', 11, 11, 11, { d: 1, g: 5, t: 2, w: 0.2 }]] },
   { name: 'Deadlines', sub: 'Arrows that carry pips must leave in that many moves, and every rule at once', theme: 'chalk', mono: ['tree', 15, 15, 20, 'The Tree'],
     blocks: [['cone', 9, 9, 9, { c: 3 }], ['glass', 9, 9, 11, { c: 3, t: 1 }], ['gate', 13, 4, 10, { c: 4, w: 0.15 }], ['donut', 13, 13, 5, { c: 4, g: 2 }], ['chair', 9, 9, 12, { c: 4, t: 1, w: 0.2 }],
@@ -464,19 +464,54 @@ const VOL_RULES3 = [{ sub: 'Taped edges and red seals', f: k => ({ t: 1 + (k % 3
   { sub: 'Seals and arrows with two heads', f: k => ({ g: 2 + (k % 4), w: 0.12 + 0.02 * (k % 4) }) },
   { sub: 'Countdowns, seals and tape', f: k => ({ c: 3 + (k % 3), g: 1 + (k % 3), t: k % 2 ? 2 : 0 }) },
   { sub: 'Every rule at once', f: k => ({ c: k % 2 ? 4 + (k % 3) : 0, g: 2 + (k % 3), w: 0.15, t: 1 + (k % 3), s: k === 4 ? 1 : 0 }) }];
+/* After the hand-made volumes, shapes are dealt from one deck that runs on from volume to volume: a shape comes back only
+   once most of the others have had their turn (never within twelve blocks of its last), and each time it comes back it
+   has a different build and size, so no two blocks are ever the same shape at the same size. */
+const BUILDS3 = [[1, 1, 1], [1.18, 1.18, 0.82], [0.84, 0.84, 1.3], [1.28, 0.92, 0.92], [0.9, 1.22, 1.05], [1.1, 1.1, 1.12]];
+const INSIDE3 = ['box', 'ball', 'cone', 'octa', 'jack', 'tower'];
+const DEAL3 = { upTo: VOLUMES3.length - 1, vols: [], recent: [], seen: new Map(), used: new Set(), queue: [] };
+(() => { for (const V of VOLUMES3) for (const b of V.blocks) { DEAL3.recent.push(b[0]); DEAL3.used.add(b[0] + ':' + b[1] + 'x' + b[2] + 'x' + b[3]); } DEAL3.recent = DEAL3.recent.slice(-12); })();
+function deal3(v) {                                      // the volumes are dealt in order, so any one is always dealt the same
+  const D = DEAL3;
+  while (D.upTo < v) {
+    const w = ++D.upTo, g = w - VOLUMES3.length, r = rngFrom(0x2f6b + w * 7919), out = [];
+    for (let k = 0; k < 9; k++) {
+      if (D.queue.length < 12) { const more = LIB3.map(e => e[0]); for (let i = more.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [more[i], more[j]] = [more[j], more[i]]; } D.queue.push(...more); }
+      let at = D.queue.findIndex(sh => !D.recent.includes(sh) && !out.includes(sh));
+      if (at < 0) at = D.queue.findIndex(sh => !out.includes(sh));
+      const sh = D.queue.splice(at, 1)[0], times = D.seen.get(sh) || 0;
+      D.seen.set(sh, times + 1); D.recent.push(sh); if (D.recent.length > 12) D.recent.shift();
+      const e = LIB3.find(q => q[0] === sh);
+      const thin = sh === 'heart3' || sh === 'star3' || sh === 'gate' || sh === 'ushape' || sh === 'hshape' || sh === 'cross';
+      const sz0 = Math.min(sh === 'menger' ? 9 : 15, 8 + Math.floor(k / 2) + Math.min(5, Math.floor(g / 2)) + Math.floor(r() * 3) - 1);
+      let dims, key;
+      for (let tries = 0; tries < 18; tries++) {                // another build, then a size up or down, until it is one not seen before
+        const bd = BUILDS3[(times + w + tries) % BUILDS3.length], sz = Math.max(6, sz0 + [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, -1][tries]);
+        dims = [0, 1, 2].map(a => sz * e[1 + a] * (thin && a === 1 ? 1 : bd[a]));
+        const fit = Math.min(1, 18 / Math.max(...dims));                         // never so big that its cells get too small to tap
+        dims = dims.map((q, a) => Math.max(thin && a === 1 ? 3 : 4, Math.round(q * fit)));
+        key = sh + ':' + dims.join('x');
+        if (!D.used.has(key)) break;
+      }
+      D.used.add(key);
+      out.push([sh, dims]);
+    }
+    D.vols[w] = out;
+  }
+  return D.vols[v];
+}
 function volume3(v) {
   if (v < VOLUMES3.length) return VOLUMES3[v];
   const g = v - VOLUMES3.length, lap = Math.floor(v / MONUMENTS3.length), r = rngFrom(0x2f6b + v * 7919);
   const m = MONUMENTS3[v % MONUMENTS3.length], up = 1;
   const mono = [m[0], Math.round(m[1] * up), Math.round(m[2] * up), Math.round(m[3] * up), m[4] + (lap ? ' ' + ROMAN3[Math.min(lap, ROMAN3.length - 1)] : '')];
-  const rule = VOL_RULES3[g % VOL_RULES3.length], lib = LIB3.slice();
-  for (let i = lib.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [lib[i], lib[j]] = [lib[j], lib[i]]; }
-  const blocks = [];
+  const rule = VOL_RULES3[g % VOL_RULES3.length];
+  const blocks = [], dealt = deal3(v);
   for (let k = 0; k < 9; k++) {
-    const e = lib[k], sz = Math.min(e[0] === 'menger' ? 8 : 15, 8 + Math.floor(k / 2) + Math.min(4, Math.floor(g / 2))), f = rule.f(k);       // tunnels stay short enough to see into
-    if (f.s) { const S = Math.max(6, sz - 2); blocks.push(['box', S, S, S, { s: [[S - 2, S - 2, S - 2]], t: f.t || 0, d: k === 8 ? 1 : 0 }]); continue; }
-    const dims = [e[1], e[2], e[3]].map(q => Math.max(e[0] === 'heart3' || e[0] === 'star3' || e[0] === 'gate' || e[0] === 'ushape' || e[0] === 'hshape' ? 3 : 4, Math.round(sz * q)));
-    blocks.push([e[0], dims[0], dims[1], dims[2], Object.assign({}, f, { d: k === 5 || k === 8 ? 1 : 0, s: undefined })]);
+    const [sh, dims] = dealt[k], f = rule.f(k);
+    // a block with another inside: the inside is a plainer shape, a size or two smaller every way
+    const inner = f.s && Math.min(...dims) >= 8 ? [[Math.min(...dims) - 3, Math.min(...dims) - 3, Math.min(...dims) - 3, INSIDE3[(v + k) % INSIDE3.length]]] : undefined;      // (a thin shape has no room inside)
+    blocks.push([sh, dims[0], dims[1], dims[2], Object.assign({}, f, { d: k === 5 || k === 8 ? 1 : 0, s: inner })]);
   }
   return { name: VOL_NAMES3[g % VOL_NAMES3.length] + (g >= VOL_NAMES3.length ? ' ' + ROMAN3[Math.min(Math.floor(g / VOL_NAMES3.length), ROMAN3.length - 1)] : ''),
            sub: rule.sub, theme: SOLID_THEMES[(v * 5 + 3) % SOLID_THEMES.length], mono, blocks };
