@@ -453,17 +453,21 @@ const VOLUMES3 = [
 const MONUMENTS3 = [['pyramid', 21, 21, 11, 'The Pyramid'], ['keep', 15, 15, 11, 'The Keep'], ['bridge', 25, 7, 10, 'The Bridge'], ['lighthouse', 13, 13, 22, 'The Lighthouse'],
   ['whale', 27, 13, 11, 'The Whale'], ['tree', 15, 15, 20, 'The Tree'], ['temple', 19, 13, 11, 'The Temple'], ['ship', 29, 11, 17, 'The Ship'], ['rocket', 15, 15, 28, 'The Rocket'],
   ['windmill', 21, 13, 26, 'The Windmill'], ['tortoise', 25, 19, 9, 'The Tortoise'], ['teapot', 25, 13, 15, 'The Teapot']];
+/* when the monuments come round again they are built another way: longer, taller or squatter, about the same size of job */
+const MONUMENTS_II3 = [['pyramid', 27, 15, 8], ['keep', 19, 13, 12], ['bridge', 29, 7, 11], ['lighthouse', 11, 11, 27], ['whale', 31, 11, 12], ['tree', 17, 17, 18],
+  ['temple', 21, 11, 12], ['ship', 33, 11, 16], ['rocket', 13, 13, 33], ['windmill', 19, 13, 30], ['tortoise', 29, 21, 8], ['teapot', 27, 15, 14]];
 /* After the six hand-made volumes, each new one is put together from the whole shape library: nine different shapes, a
    rule to lean on, growing a size every two volumes. */
 const LIB3 = [['ball', 1, 1, 1], ['tower', 1, 1, 1.1], ['donut', 1.25, 1.25, 0.42], ['zig', 1.2, 1.2, 0.45], ['menger', 1, 1, 1], ['jack', 1, 1, 1], ['house', 1, 0.9, 1], ['glass', 0.9, 0.9, 1.15],
   ['heart3', 1.2, 0.4, 1.1], ['star3', 1.3, 0.4, 1.3], ['table', 1.1, 0.9, 0.75], ['snow', 0.85, 0.85, 1.8], ['shroom', 1.2, 1.2, 1], ['cone', 1, 1, 1], ['octa', 1.2, 1.2, 1.2], ['gate', 1.4, 0.4, 1],
   ['ushape', 1, 0.5, 1], ['hshape', 1, 0.55, 1], ['cup3', 1.4, 0.9, 0.9], ['chair', 1, 1, 1.35], ['ring', 1, 0.7, 1], ['arch', 1.1, 0.6, 0.85], ['cross', 1, 0.5, 1], ['steps', 1.1, 0.6, 0.8], ['ell', 1, 0.75, 1], ['tee', 1, 0.6, 0.85]];
 const VOL_NAMES3 = ['Round Things', 'Furniture', 'Holes', 'Odd Shapes', 'Towers', 'Hearts and Stars', 'The Workshop', 'Sculpture Garden', 'Knots', 'Heavy Paper', 'The Attic', 'Grand Folds'];
-const VOL_RULES3 = [{ sub: 'Taped edges and red seals', f: k => ({ t: 1 + (k % 3), g: k > 2 ? 2 + (k % 3) : 0 }) },
+const VOL_RULES3 = [{ sub: 'Arrows tied in pairs leave together', f: k => ({ y: 2 + (k % 3), t: k % 2 }) },
+  { sub: 'Taped edges and red seals', f: k => ({ t: 1 + (k % 3), g: k > 2 ? 2 + (k % 3) : 0 }) },
   { sub: 'Blocks inside blocks, and tape', f: k => (k % 3 === 1 ? { s: 1, t: 1 } : { t: 1 + (k % 2) }) },
   { sub: 'Seals and arrows with two heads', f: k => ({ g: 2 + (k % 4), w: 0.12 + 0.02 * (k % 4) }) },
   { sub: 'Countdowns, seals and tape', f: k => ({ c: 3 + (k % 3), g: 1 + (k % 3), t: k % 2 ? 2 : 0 }) },
-  { sub: 'Every rule at once', f: k => ({ c: k % 2 ? 4 + (k % 3) : 0, g: 2 + (k % 3), w: 0.15, t: 1 + (k % 3), s: k === 4 ? 1 : 0 }) }];
+  { sub: 'Every rule at once', f: k => ({ c: k % 2 ? 4 + (k % 3) : 0, g: 2 + (k % 3), w: 0.15, t: 1 + (k % 3), s: k === 4 ? 1 : 0, y: 1 + (k % 2) }) }];
 /* After the hand-made volumes, shapes are dealt from one deck that runs on from volume to volume: a shape comes back only
    once most of the others have had their turn (never within twelve blocks of its last), and each time it comes back it
    has a different build and size, so no two blocks are ever the same shape at the same size. */
@@ -503,8 +507,8 @@ function deal3(v) {                                      // the volumes are deal
 function volume3(v) {
   if (v < VOLUMES3.length) return VOLUMES3[v];
   const g = v - VOLUMES3.length, lap = Math.floor(v / MONUMENTS3.length), r = rngFrom(0x2f6b + v * 7919);
-  const m = MONUMENTS3[v % MONUMENTS3.length], up = 1;
-  const mono = [m[0], Math.round(m[1] * up), Math.round(m[2] * up), Math.round(m[3] * up), m[4] + (lap ? ' ' + ROMAN3[Math.min(lap, ROMAN3.length - 1)] : '')];
+  const m = MONUMENTS3[v % MONUMENTS3.length], b = lap % 2 ? MONUMENTS_II3[v % MONUMENTS3.length] : m;
+  const mono = [b[0], b[1], b[2], b[3], m[4] + (lap ? ' ' + ROMAN3[Math.min(lap, ROMAN3.length - 1)] : '')];
   const rule = VOL_RULES3[g % VOL_RULES3.length];
   const blocks = [], dealt = deal3(v);
   for (let k = 0; k < 9; k++) {
@@ -531,7 +535,7 @@ function solidSpec(n) {
   // the eighth block of every volume has a gold arrow to free; it keeps its shape and tape, but none of the other rules
   if (gold) return { n, vol: v, mono: false, name: '', gold: true, par: [4 + Math.min(3, v), 7 + Math.min(3, v)], shape: e[0], X: e[1], Y: e[2], Z: e[3], dense: false, tapes: f.t || 0, shells: null, gates: 0, twoway: 0, clocks: 0,
                      minLen: 4, maxLen: longest, straight: 2.1, cross: 3.2, wrap: 1.6, theme, seed };
-  return { n, vol: v, mono: false, name: '', shape: e[0], X: e[1], Y: e[2], Z: e[3], dense, tapes: f.t || 0, shells: f.s || null, gates: f.g || 0, twoway: f.w || 0, clocks: f.c || 0,
+  return { n, vol: v, mono: false, name: '', shape: e[0], X: e[1], Y: e[2], Z: e[3], dense, tapes: f.t || 0, shells: f.s || null, gates: f.g || 0, twoway: f.w || 0, clocks: f.c || 0, ties: f.y || 0,
            minLen: hard < 2 || dense ? 3 : 4, maxLen: dense ? 6 + (big >= 10 ? 1 : 0) : longest,              // a dense block has more, shorter arrows; never stubs
            straight: dense ? 1.7 : 2.1, cross: dense ? 4 : 3.2, wrap: 1.6, theme, seed };
 }
@@ -634,6 +638,41 @@ function proves3(B, arrows, gates, order) {
   }
   return order.length === arrows.length;
 }
+/* Tied arrows: two arrows on one side, tied tail to tail, that leave together and only when both have a clear way out.
+   Walking a known order, the arrow leaving at each step may be tied to one that is already free at that moment, close by on
+   the same side; that one then leaves with it. Taking an arrow off sooner only clears ways for the rest, so the block
+   still clears in the new order, and from any position the next pair in it is free. Not keys, countdowns or two heads. */
+function tie3(B, arrows, gates, order, want, rnd) {
+  const n = arrows.length, occ = new Int16Array(B.N).fill(-1), shut = new Map(gates.map(g => [g.cell, g.key])), keys = new Set(gates.map(g => g.key));
+  arrows.forEach((A, i) => { A.tie = -1; for (const c of A.cells) occ[c] = i; });
+  const free = i => { const ln = laneOf3(B, occ, arrows[i]); return ln.hit < 0 && !ln.lane.some(c => shut.has(c)); };
+  const ok = i => { const A = arrows[i]; return !A.two && !(A.timer > 0) && !keys.has(i) && A.cells.length >= 3; };
+  const done = new Uint8Array(n), out = [], gap = Math.max(2, Math.floor(n / (want + 1) * 0.55));
+  let made = 0, last = -1e9;
+  const take = i => { done[i] = 1; out.push(i); for (const c of arrows[i].cells) occ[c] = -1; for (const [c, k] of shut) if (k === i) shut.delete(c); };
+  for (let s = 0; s < order.length; s++) {
+    const a = order[s];
+    if (done[a]) continue;
+    let b = -1;
+    if (made < want && s - last >= gap && ok(a) && rnd() < 0.7) {
+      const ta = B.cells[arrows[a].cells[0]];
+      let bd = 1e9;
+      for (let t = s + 1; t < order.length; t++) {
+        const j = order[t];
+        if (done[j] || !ok(j)) continue;
+        const tb = B.cells[arrows[j].cells[0]];
+        if (tb.f !== ta.f) continue;
+        const d = Math.abs(tb.u - ta.u) + Math.abs(tb.v - ta.v);
+        if (d < 2 || d > 5 || d >= bd) continue;
+        if (!free(j)) continue;
+        bd = d; b = j;
+      }
+    }
+    take(a);
+    if (b >= 0) { take(b); arrows[a].tie = b; arrows[b].tie = a; made++; last = s; }
+  }
+  return { order: out, made };
+}
 /* A gold block: the fewest arrows that must leave so that arrow t can, and an order that works. Blocks have no
    deflectors, so what stands in an arrow's way never changes. Exact for these sizes; null past `cap` steps. */
 function rescue3(B, arrows, t, cap) {
@@ -716,9 +755,14 @@ function generateSolid(spec) {
     if (proves3(B, best.arrows, D.gates, D.order)) { gates = D.gates; order = D.order; }
     else for (const A of best.arrows) { A.timer = 0; }                    // (never seen; if it ever were, the block goes out plain rather than unfair)
   }
+  let ties = 0;
+  if (spec.ties && !spec.gold) {
+    const T = tie3(B, best.arrows, gates, order, spec.ties, rngFrom((spec.seed ^ 0x71e5) >>> 0));
+    if (proves3(B, best.arrows, gates, T.order)) { order = T.order; ties = T.made; } else for (const A of best.arrows) A.tie = -1;
+  }
   if (spec.gold && !best.gold)                                            // no try had a gold arrow in the band: take the nearest fair one
     best.gold = pickGold3(B, best.arrows, Math.max(3, spec.par[0] - 3), spec.par[1] + 5, rngFrom((spec.seed ^ 0x51) >>> 0));
-  const out = { box: B, taped, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
+  const out = { box: B, taped, ties, arrows: best.arrows, order, gates, fill: best.fill, rounds: best.rounds, first: best.first, wrapped: best.wrapped };
   if (best.gold) { out.target = best.gold.t; out.par = best.gold.par; out.plan = best.gold.order; out.decoys = best.gold.decoys; }
   return out;
 }

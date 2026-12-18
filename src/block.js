@@ -248,14 +248,15 @@ function openSolid(num) {
     : num === 31 ? 'There is another block inside this one. Clear the shell to get to it.'
     : num === 41 ? 'A red seal stops any arrow that would cross it. It lifts when the arrow carrying the same mark leaves.'
     : num === 42 ? 'An arrow with a head at each end may leave by either one.'
-    : num === 51 ? 'An arrow that carries pips must be gone in that many moves. Every arrow that leaves is one move.' : '';
+    : num === 51 ? 'An arrow that carries pips must be gone in that many moves. Every arrow that leaves is one move.'
+    : num === 61 ? 'Two arrows tied with string leave together, so both need a clear way out.' : '';
   tip.hidden = !tip.textContent || daily;
-  const told = { 21: 't_tape', 31: 't_shell', 41: 't_seal', 42: 't_two', 51: 't_pips' }[num];       // said under the block, so not said again in a note
+  const told = { 21: 't_tape', 31: 't_shell', 41: 't_seal', 42: 't_two', 51: 't_pips', 61: 't_tie' }[num];       // said under the block, so not said again in a note
   if (told && !daily) save.seen[told] = 1;
   hideToast();
   // a block may have others inside it: every shell is made now, so the count on the page is for the lot
   const specs = [spec];
-  (spec.shells || []).forEach((d, i) => specs.push(Object.assign({}, spec, { shape: d[3] || 'box', X: d[0], Y: d[1], Z: d[2], shells: null, tapes: Math.min(spec.tapes | 0, 1), gates: Math.min(spec.gates | 0, 2), clocks: 0, seed: (spec.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0 })));
+  (spec.shells || []).forEach((d, i) => specs.push(Object.assign({}, spec, { shape: d[3] || 'box', X: d[0], Y: d[1], Z: d[2], shells: null, tapes: Math.min(spec.tapes | 0, 1), gates: Math.min(spec.gates | 0, 2), ties: Math.min(spec.ties | 0, 1), clocks: 0, seed: (spec.seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0 })));
   const now = performance.now();
   run3 = { specs, gens: specs.map(generateSolid), k: 0 };
   ghost3 = null;
@@ -294,6 +295,7 @@ function openSolid(num) {
   else if (S3.arrows.some(A => A.timer > 0) && !save.seen.t_pips) toastOnce('pips', 'An arrow that carries pips must be gone within that many moves. Every arrow that leaves is one move.');
   else if (S3.arrows.some(A => A.two) && !save.seen.t_two) toastOnce('two', 'An arrow with a head at each end may leave by either one.');
   else if (G.taped) toastOnce('tape', 'Highlighted edges are taped down: an arrow that reaches one carries on round the corner.');
+  else if (S3.ties && !save.seen.t_tie) toastOnce('tie', 'Two arrows tied with string leave together, so both need a clear way out.');
   else if (spec.dense) toastOnce('dense', 'A dense block: shorter arrows, and many more of them.');
   else if (!daily) toastOnce('tools', 'New: tools. The Lantern lights every arrow that can move, the Eraser lifts any one arrow off. Earn more with runs of ten and clean blocks.');
 }
@@ -308,7 +310,7 @@ function stage3(k, now, from) {
   S3.arrows = G.arrows.map((a, i) => {
     const sheets = new Set();
     for (const c of a.cells) { S3.occ[c] = i; sheets.add(C[c].f); }
-    return { i, cells: a.cells.slice(), dir: a.dir, two: !!a.two, dir0: a.two ? a.dir0 : -1, timer: a.timer | 0, late: false, tickAt: -1e9, keyFor: -1, sym: -1, k: a.cells.length - 1, wk: weight3(a.cells.length - 1), state: 'idle',
+    return { i, tie: a.tie >= 0 ? a.tie : -1, cells: a.cells.slice(), dir: a.dir, two: !!a.two, dir0: a.two ? a.dir0 : -1, timer: a.timer | 0, late: false, tickAt: -1e9, keyFor: -1, sym: -1, k: a.cells.length - 1, wk: weight3(a.cells.length - 1), state: 'idle',
              born: calm || n > 150 ? -1e9 : from ? now + 140 + (i / n) * 300 : now + 260 + lead + (i / n) * 460, rest: null, g0: null, way: null, sheets: [...sheets], live: true,
              t: 0, T: 1, D: 1, laneLen: 0, reach: 0, T1: 1, T2: 1, redAt: -1e9, hitAt: -1e9, pulseAt: -1e9 };
   });
@@ -316,6 +318,8 @@ function stage3(k, now, from) {
   for (const A of S3.arrows) A.rest = way3(A, null, false);
   S3.gold = G.target !== undefined && G.target >= 0 ? { target: G.target, par: G.par, plan: G.plan, taps: 0 } : null;      // a gold block: free that one arrow
   if (S3.gold) S3.arrows[G.target].gold = true;
+  S3.ties = S3.arrows.some(A => A.tie >= 0);
+  S3.clocks = S3.arrows.some(A => A.timer > 0); S3.hist = [];
   colourArrows3(S3.arrows, num | 0);
 }
 /* A shell is cleared: it comes apart, and what was inside is there. */
@@ -485,7 +489,11 @@ function laneX3(A, back) {
   for (let j = 0; j < lim; j++) { const g = T.gateAt[ln.lane[j]]; if (g >= 0 && !T.gates[g].open) return { hit: -2, gate: g, clear: j, lane: ln.lane }; }
   return ln;
 }
-const exit3 = A => (laneX3(A, false).hit === -1 ? 0 : A.two && laneX3(A, true).hit === -1 ? 1 : -1);      // which end it can leave by: 0 head, 1 the other, -1 neither
+const exit3 = A => {
+  const P = A.tie >= 0 ? S3.arrows[A.tie] : null;
+  if (P && P.state === 'idle' && laneX3(P, false).hit !== -1) return -1;      // tied: its partner has to be free as well
+  return laneX3(A, false).hit === -1 ? 0 : A.two && laneX3(A, true).hit === -1 ? 1 : -1;
+};      // which end it can leave by: 0 head, 1 the other, -1 neither
 const open3 = () => { const out = []; S3.arrows.forEach((A, i) => { if (A.state === 'idle' && exit3(A) >= 0) out.push(i); }); return out; };
 function flip3(A) {                                      // a two-headed arrow turned end for end: what was its tail now leads
   A.cells.reverse(); const d = A.dir; A.dir = A.dir0; A.dir0 = d;
@@ -554,11 +562,34 @@ function eraserArm3() {
   else hideToast();
   syncTools();
 }
+// rewind: the last move is taken back; the arrows (both of a tied pair) come back where they were and the countdowns are as they were
+function rewind3() {
+  const T = S3, now = performance.now();
+  if (!T || over || T.fin || !(save.tools.rewind > 0) || !T.hist || !T.hist.length) return;
+  const e = T.hist.pop();
+  save.tools.rewind--; persist();
+  hinted = true; hint = -1; T.erasing = false; T.rewound = true;
+  for (const i of e.ids) {
+    const A = T.arrows[i];
+    A.state = 'idle'; A.way = null; A.dw = null; A.born = calm ? -1e9 : now - INTRO * 0.3; A.live = true; A.pulseAt = now + 200;
+    for (const c of A.cells) T.occ[c] = i;
+    if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = false; g.openAt = -1e9; }
+    left++; T.rem++;
+  }
+  moves--; if (T.gold) T.gold.taps--;
+  T.arrows.forEach((B, k) => { if (B.state === 'idle') { B.timer = e.timers[k]; B.late = e.late[k]; } });
+  combo = 0; lastGo = 0; streakFx(0);
+  T.fx = T.fx.filter(f => f.kind === 'burst');
+  T.redraw = true;
+  buzz([8, 30, 8]); sfx.lift(0.1);
+  hud(); drawNet3(); relight3(now); syncTools(); kick(INTRO + 900);
+}
 function erase3(i, now) {
   const T = S3, A = T.arrows[i];
   if (T.gold && i === T.gold.target) { showToast('The gold arrow has to find its own way out.', 2600); return; }
   T.erasing = false;
   save.tools.eraser--; persist();
+  if (A.tie >= 0) { T.arrows[A.tie].tie = -1; if (T.tex) T.tex[T.box.cells[A.cells[0]].f].dirty = true; A.tie = -1; }      // its string is cut
   hinted = true; hint = -1;
   for (const c of A.cells) T.occ[c] = -1;
   A.state = 'lift'; A.t = now; A.T = calm ? 1 : 560;
@@ -671,9 +702,18 @@ function tap3(i, x, y) {
     const f0 = laneX3(A, false).hit === -1, f1 = laneX3(A, true).hit === -1;
     if (want ? f1 || !f0 : !f0 && f1) flip3(A);
   }
-  const ln = laneX3(A, false);
-  if (ln.hit !== -1) {
-    mistakes++; combo = 0; lastGo = 0;
+  const ln = laneX3(A, false), P = A.tie >= 0 && T.arrows[A.tie].state === 'idle' ? T.arrows[A.tie] : null;
+  if (ln.hit !== -1) { bump3(A, ln, now); return; }
+  if (P) {                                               // tied: the other one has to have a way out too, or neither goes
+    const lp = laneX3(P, false);
+    if (lp.hit !== -1) { A.pulseAt = now; bump3(P, lp, now); toastOnce('tied', 'Tied arrows leave together: both need a clear way out.'); return; }
+  }
+  go3(A, ln, now, P);
+}
+function bump3(A, ln, now) {
+  const T = S3;
+  {
+    mistakes++; combo = 0; lastGo = 0; streakFx(0);
     A.way = way3(A, ln.lane.slice(0, ln.clear + 1), false);
     A.reach = ln.clear + (ln.hit === -2 ? 0.3 : 0.46);
     A.T1 = calm ? 1 : clamp(70 + A.reach * 30, 90, 300); A.T2 = calm ? 1 : 300;
@@ -692,25 +732,37 @@ function tap3(i, x, y) {
     if (dead) lose(A.T1 + 560);
     if (T.big) saveMono3();
     kick(A.T1 + A.T2 + 800);
-    return;
   }
-  const freeBefore = calm ? null : new Set(open3());       // to see which arrows this move sets free
+}
+function send3(A, ln, now) {                             // one arrow off along its way out
+  const T = S3;
   for (const c of A.cells) T.occ[c] = -1;
   A.way = way3(A, ln.lane, true);
   A.laneLen = ln.lane.length;
-  left--; moves++; T.rem--;
-  if (T.gold) T.gold.taps++;
   A.D = A.k + A.laneLen + 0.5 + FLY3;
   A.T = calm ? 1 : clamp(190 + A.D * 19, 260, 760);
   A.t = now; A.state = 'out';
+  if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = true; g.openAt = now + 140; sfx.lift(0.14); }      // its seal lifts
+  if (A.tie >= 0 && T.tex) T.tex[T.box.cells[A.cells[0]].f].dirty = true;          // the string goes with them
+}
+function go3(A, ln, now, P) {
+  const T = S3, i = A.i;
+  const freeBefore = calm ? null : new Set(open3());       // to see which arrows this move sets free
+  const lp = P ? laneX3(P, false) : null;
+  T.hist.push({ ids: P ? [A.i, P.i] : [A.i], timers: T.arrows.map(B => B.timer), late: T.arrows.map(B => B.late), combo, lastGo });
+  if (T.hist.length > 40) T.hist.shift();
+  send3(A, ln, now);
+  if (P) { send3(P, lp, now + 50); left--; T.rem--; }    // a tied pair goes as one move
+  left--; moves++; T.rem--;
+  if (T.gold) T.gold.taps++;
   if (!T.kick) knock3(A.dir, -0.013, now + 60);         // the faintest recoil as it goes
   combo = now - lastGo < 1500 ? combo + 1 : 0; lastGo = now;
   sfx.go(combo); buzz(10);
-  if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = true; g.openAt = now + 140; sfx.lift(0.14); }      // its seal lifts
-  if (!calm) juice3(A, now, freeBefore, combo);
+  if (!calm) { juice3(A, now, freeBefore, combo); if (P) juice3(P, now + 50, null, combo); }
   if (combo + 1 >= 10 && (combo + 1) % 10 === 0) giveTool('lantern', 1);     // every ten in a row earns a lantern
   let late = 0, close = false;                           // every arrow that leaves is a move off each countdown
   A.timer = 0;
+  if (P) P.timer = 0;
   for (const B of T.arrows) {
     if (B.timer <= 0 || B.state === 'out' || B.state === 'gone') continue;
     B.timer--; B.tickAt = now;
@@ -725,7 +777,7 @@ function tap3(i, x, y) {
   } else if (close) sfx.tick();
   hud(late > 0);
   drawNet3();
-  relight3(now);
+  relight3(now); syncTools();
   if (T.big && left > 0) saveMono3();
   if (dead && left > 0) lose(700);
   else if (left === 0 || (T.gold && i === T.gold.target)) finish();
@@ -934,6 +986,25 @@ function inkSheet3(c, f, list, now, clip, part) {
     else if (A.timer > 0 || A.late) pips3(c, d.x, d.y, A, now);
     else if (A.gold) { const st = new Path2D(); starInto(st, d.x, d.y, strip ? g.lw * 0.42 : 0.27 * Math.max(T.hk, 0.8)); if (strip) { c.fill(d.path); c.fillStyle = 'rgba(255,255,255,0.94)'; } c.fill(st); }
     else c.fill(d.path);
+  }
+  if (T.ties) for (const A of T.arrows) {                 // tied pairs: a loop of twine from tail to tail
+    if (A.tie < A.i || (A.state !== 'idle' && A.state !== 'bump')) continue;
+    const Bt = T.arrows[A.tie];
+    if (Bt.state !== 'idle' && Bt.state !== 'bump') continue;
+    const ga = A.g0 || (A.g0 = cut3(A.rest, 0, A.k, A.wk)), gb = Bt.g0 || (Bt.g0 = cut3(Bt.rest, 0, Bt.k, Bt.wk));
+    if (!ga || !gb || ga.dot.f !== f || gb.dot.f !== f) continue;
+    const x1 = ga.dot.x, y1 = ga.dot.y, x2 = gb.dot.x, y2 = gb.dot.y, mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, L2 = Math.hypot(dx, dy) || 1;
+    const sag = 0.32 + 0.06 * L2, cx = mx - (dy / L2) * sag, cy = my + (dx / L2) * sag;
+    const tw = theme.dark ? 'rgb(230,196,140)' : 'rgb(132,88,44)';
+    c.globalAlpha = 1; c.strokeStyle = tw; c.lineCap = 'round';
+    c.strokeStyle = theme.dark ? 'rgba(0,0,0,0.4)' : 'rgba(58,40,16,0.22)'; c.lineWidth = Math.max(0.15, T.lw * 1.15);      // its shadow
+    c.beginPath(); c.moveTo(x1 + 0.03, y1 + 0.05); c.quadraticCurveTo(cx + 0.03, cy + 0.05, x2 + 0.03, y2 + 0.05); c.stroke();
+    c.strokeStyle = tw; c.lineWidth = Math.max(0.12, T.lw * 0.9);
+    c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx, cy, x2, y2); c.stroke();
+    c.setLineDash([0.07, 0.11]); c.strokeStyle = theme.dark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.55)'; c.lineWidth = Math.max(0.03, T.lw * 0.22);
+    c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx, cy, x2, y2); c.stroke(); c.setLineDash([]);
+    c.fillStyle = tw;
+    for (const [x, y] of [[x1, y1], [x2, y2]]) { c.beginPath(); c.arc(x, y, Math.max(0.15, T.lw * 1.2), 0, TAU); c.fill(); }      // the knots
   }
   if (T.pv) for (const r of T.pv.runs) {                  // the pressed arrow's way out, as a row of dots
     if (r.fly || r.f !== f) continue;

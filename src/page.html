@@ -141,7 +141,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .undo{height:48px;padding:0 10px;background:none;border:0;color:var(--ink);font:700 12px/1 var(--body);letter-spacing:.2em;text-transform:uppercase;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}
 .undo[hidden]{display:none}
 /* tools on the blocks: a lantern and an eraser, each with how many are left */
-.tool{position:relative;z-index:0;display:grid;place-items:center;flex:none;width:42px;height:48px;padding:0;background:none;border:0;color:var(--ink)}
+.tool{position:relative;z-index:0;display:grid;place-items:center;flex:none;width:40px;height:48px;padding:0;background:none;border:0;color:var(--ink)}
 .tool[hidden]{display:none}
 .tool svg{width:25px;height:25px;display:block}
 .tool b{position:absolute;right:1px;top:5px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--ink);color:var(--card);font:700 10px/16px var(--body);text-align:center;font-variant-numeric:lining-nums}
@@ -174,6 +174,10 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
     <button class="tool" id="eraserBtn" type="button" aria-label="Eraser: lift one arrow off" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 4.8l5.6 5.6a1.6 1.6 0 0 1 0 2.3L12 19.9H7.6L4.8 17.1a1.6 1.6 0 0 1 0-2.3l6.5-6.5 2.3-3.5z"/><path d="M9.2 10.9l5.9 5.9M11.6 19.9H20"/></svg>
       <b id="eraserN">0</b>
+    </button>
+    <button class="tool" id="rewindBtn" type="button" aria-label="Rewind: take back the last move" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5v4h4"/><path d="M12 8v4.2l2.8 1.8"/></svg>
+      <b id="rewindN">0</b>
     </button>
     <button class="undo" id="undoBtn" type="button" hidden>Undo</button>
     <button class="hint" id="hintBtn" type="button">Hint</button>

@@ -774,7 +774,7 @@ function hud(heartHit) {
     if (heartHit && i === hearts) { void el.getBoundingClientRect(); el.classList.add('hit'); }
   });
   const cn = $('count'), was = cn.textContent, gold = goldNow();
-  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = (gold.taps === 1 ? 'move' : 'moves') + (S3 ? ' \u00b7 best ' : ' \u00b7 it can be done in ') + gold.par; }      // (on a block the tools need the room)
+  if (gold) { cn.textContent = gold.taps; $('countOf').textContent = S3 ? '/ ' + gold.par + ' moves' : (gold.taps === 1 ? 'move' : 'moves') + ' \u00b7 it can be done in ' + gold.par; }      // (on a block the tools need the room)
   else { cn.textContent = total - left; $('countOf').textContent = 'of ' + total + ' cleared'; }
   if (was !== cn.textContent && (gold ? gold.taps > 0 : left < total) && !calm) { cn.classList.remove('tick'); void cn.offsetWidth; cn.classList.add('tick'); }
   $('fill').style.width = (gold ? Math.min(1, gold.taps / gold.par) * 100 : total ? ((total - left) / total) * 100 : 0) + '%';
@@ -897,13 +897,14 @@ function depart(A, end, ln, now) {
   kick(A.T + 700);
 }
 /* ---------- tools on the blocks ---------- */
-const TOOLS = { lantern: { name: 'Lantern', btn: 'lanternBtn', n: 'lanternN' }, eraser: { name: 'Eraser', btn: 'eraserBtn', n: 'eraserN' } };
+const TOOLS = { lantern: { name: 'Lantern', btn: 'lanternBtn', n: 'lanternN' }, eraser: { name: 'Eraser', btn: 'eraserBtn', n: 'eraserN' }, rewind: { name: 'Rewind', btn: 'rewindBtn', n: 'rewindN' } };
 function syncTools() {
   const on = !!S3 && mode === 'solid', t = save.tools || {};
   for (const k in TOOLS) {
     const b = $(TOOLS[k].btn), n = t[k] | 0;
-    b.hidden = !on; $(TOOLS[k].n).textContent = n;
-    b.disabled = !on || over || n <= 0;
+    b.hidden = !on || (k === 'rewind' && !(S3.gold || S3.clocks));      // rewinding only matters where the order of moves does
+    $(TOOLS[k].n).textContent = n;
+    b.disabled = !on || over || n <= 0 || (k === 'rewind' && !(S3.hist && S3.hist.length));
     b.classList.toggle('on', on && ((k === 'eraser' && !!S3.erasing) || (k === 'lantern' && !!S3.lamp && performance.now() < S3.lamp.until)));
   }
 }
@@ -918,6 +919,7 @@ function giveTool(k, n, quiet) {
 }
 $('lanternBtn').addEventListener('click', () => { audio(); if (S3) lantern3(); });
 $('eraserBtn').addEventListener('click', () => { audio(); if (S3) eraserArm3(); });
+$('rewindBtn').addEventListener('click', () => { audio(); if (S3) rewind3(); });
 
 /* ---------- taking a move back, on pages where the order matters ---------- */
 function syncUndo() {
@@ -1076,6 +1078,7 @@ function finish() {
       noteText = freed || (miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.');
       if (S3.big) { const got = giveTool('lantern', 3, true); if (got) noteText += ' Earned ' + got + (got === 1 ? ' Lantern.' : ' Lanterns.'); }
       if (miss === 0 && !hinted) { const got = giveTool('eraser', 1, true); if (got) noteText += ' Done clean with no help: you earned an Eraser.'; }
+      if (S3.gold && !S3.rewound && G0 && G0.taps <= G0.par && miss === 0) { const got = giveTool('rewind', 1, true); if (got) noteText += ' Freed in the fewest moves: you earned a Rewind.'; }
       nextText = 'Next block';
     }
     if (!calm) finale3();                                 // it unfolds, or comes apart
