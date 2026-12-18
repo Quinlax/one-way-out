@@ -4908,7 +4908,7 @@ function openSolid(num) {
 let run3 = null, ghost3 = null;
 function stage3(k, now, from) {
   const G = run3.gens[k], spec = run3.specs[k], n = G.arrows.length, num = blockNo, C = G.box.cells;
-  S3 = { n: num, box: G.box, order: G.order, arrows: [], occ: new Int16Array(G.box.N).fill(-1), R: from ? from.R : homeFor3(spec.shape), anim: null, kick: null, vx: 0, vy: 0, drag: false, moveAt: 0, last: now, busy: false,
+  S3 = { fx: [], sweep: {}, n: num, box: G.box, order: G.order, arrows: [], occ: new Int16Array(G.box.N).fill(-1), R: from ? from.R : homeFor3(spec.shape), anim: null, kick: null, vx: 0, vy: 0, drag: false, moveAt: 0, last: now, busy: false,
          s: 30, D: 30, cx: 0, cy: 0, persp: false, lw: LW, hk: 1, M: [], fz: [], marks: [], shake: null, zoom: 1, pp: 1, bornAt: now + (from ? 0 : lead), px: 0, py: 0, prev: null, pv: null, pvLast: null, taped: G.taped, dense: !!spec.dense, big: !!spec.mono, name: spec.name || '', zmax: 2.6, sig: 'm2:' + G.box.N + ':' + n, focus: null, redraw: true, tex: null, tiles: null, verts: [], net: null, air: true,
          rem: n, cap: from ? from.s : 0, gates: [], gateAt: new Int16Array(G.box.N).fill(-1) };
   S3.gates = (G.gates || []).map((g, gi) => { S3.gateAt[g.cell] = gi; return { cell: g.cell, key: g.key, sym: g.sym, f: C[g.cell].f, u: C[g.cell].u, v: C[g.cell].v, open: false, openAt: 0, hitAt: -1e9, live: true }; });
@@ -5040,6 +5040,7 @@ function wayOut3(now) {
 /* ---------- the end of a block: a box unfolds flat into the sheet it was folded from; any other shape comes apart ---------- */
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 function finale3() {
+  if (!calm) burst3(performance.now() + 140);
   const T = S3, B = T.box, now = performance.now(), base = T.anim && T.anim.Rt ? T.anim.Rt : T.R, vh = view.y1 - view.y0;
   T.vx = T.vy = 0; T.R = base; T.anim = null; T.zan = null;
   const box = B.sheets.length === 6 && B.N === 2 * (B.X * B.Y + B.Y * B.Z + B.X * B.Z);
@@ -5097,6 +5098,96 @@ function flip3(A) {                                      // a two-headed arrow t
   A.cells.reverse(); const d = A.dir; A.dir = A.dir0; A.dir0 = d;
   A.rest = way3(A, null, false); A.g0 = null;
 }
+/* ---------- the feel of a move ---------- */
+let fxSlow = 1;                                          // > 1 slows the block's effects down, for looking at them
+const inkOf3 = A => (A.gold ? goldC() : theme.stripC[(A.ci | 0) % theme.stripC.length]);
+// when the head of a leaving arrow crosses the edge of the block
+function edgeAt3(A) {
+  const Wy = A.way, off = Wy && Wy.fly > 0 ? Wy.S[Wy.fly - 1] - A.k : 0, x = Math.max(0, off) / A.D;
+  return A.t + ((-0.16 + Math.sqrt(0.0256 + 3.36 * x)) / 1.68) * A.T;
+}
+function juice3(A, now, before, run) {
+  const T = S3;
+  // 1. ink flicked off the edge it leaves by
+  const fb = A.way && A.way.flyB;
+  if (fb) {
+    const t0 = edgeAt3(A);
+    T.fx.push({ kind: 'splash', P: fb.E.slice(), d: fb.d, n: fb.n, t0, col: rgb(inkOf3(A)), seed: A.i * 13 + moves, big: run >= 4 });
+  }
+  // 2. arrows this move has set free give a small nod, one after another
+  if (before) {
+    let k = 0;
+    for (const j of open3()) if (!before.has(j) && j !== A.i) { T.arrows[j].pulseAt = now + A.T * 0.42 + 70 * k++; if (k >= 8) break; }
+  }
+  // 3. a side with nothing left on it gets a sweep of highlighter
+  for (const f of A.sheets) {
+    if (T.arrows.some(B => B !== A && (B.state === 'idle' || B.state === 'bump') && B.sheets.includes(f))) continue;
+    T.sweep[f] = { t0: now + A.T * 0.55 };
+  }
+  // 4. the run counter, as on the pages
+  streakFx(run + 1);
+  if (T.fx.length > 30) T.fx.splice(0, T.fx.length - 30);
+  kick(A.T + 900);
+}
+/* the finished block goes up in a burst of its own inks */
+function burst3(now) {
+  const T = S3, cols = [...new Set(T.arrows.map(A => rgb(inkOf3(A))))];
+  T.fx.push({ kind: 'burst', t0: now, cols: cols.length ? cols : [theme.ink], seed: (T.n | 0) * 31 + 7, n: T.big ? 90 : 64 });
+  kick(1700 * fxSlow);
+}
+/* the splashes and bursts, drawn flat over the block; returns true while any is still going */
+function drawFx3(c, R, now) {
+  const T = S3;
+  if (!T || !T.fx || !T.fx.length) return false;
+  let live = false;
+  const s = T.s * T.zoom * T.pp;
+  for (const f of T.fx) {
+    if (f.kind === 'splash') {
+      const e = (now - f.t0) / (560 * fxSlow);
+      if (e >= 1) continue;
+      live = true;
+      if (e < 0) continue;
+      if (m3vec(R, AX3[f.n])[2] < -0.1) continue;                 // left from a side turned away
+      const d = AX3[f.d], n = AX3[f.n], w = [0, 0, 0];
+      w[3 - (f.d >> 1) - (f.n >> 1)] = 1;
+      const q = 1 - Math.pow(1 - e, 3), fade = 1 - e * e, k = f.big ? 1.35 : 1;
+      let r = f.seed * 9301 + 49297;
+      const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+      c.fillStyle = f.col;
+      const o = proj3(R, f.P);
+      c.globalAlpha = 0.7 * (1 - e) * (1 - e);                   // a drop where it broke off
+      c.beginPath(); c.arc(o[0] + T.ox, o[1] + T.oy, (0.09 + 0.07 * q) * k * s * o[2], 0, TAU); c.fill();
+      c.globalAlpha = 0.9 * fade; c.beginPath();
+      const m = f.big ? 10 : 7;
+      for (let i = 0; i < m; i++) {
+        const go = (0.45 + rnd() * 1.2) * q * k, up = (rnd() * 0.9) * go - 1.1 * e * e * k, side = (rnd() - 0.5) * 1.1 * go;
+        const P = [f.P[0] + d[0] * go + n[0] * up + w[0] * side, f.P[1] + d[1] * go + n[1] * up + w[1] * side, f.P[2] + d[2] * go + n[2] * up + w[2] * side];
+        const p = proj3(R, P), rad = (0.05 + rnd() * 0.08) * k * (1 - 0.6 * e) * s * p[2];
+        c.moveTo(p[0] + T.ox + rad, p[1] + T.oy); c.arc(p[0] + T.ox, p[1] + T.oy, rad, 0, TAU);
+      }
+      c.fill();
+    } else if (f.kind === 'burst') {
+      const t = (now - f.t0) / (1000 * fxSlow);
+      if (t >= 1.5) continue;
+      live = true;
+      if (t < 0) continue;
+      const cx = T.cx + T.px, cy = T.cy + T.py, R0 = Math.max(40, Math.min(W, view.y1 - view.y0) * 0.18);
+      let r = f.seed * 9301 + 49297;
+      const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+      for (let i = 0; i < f.n; i++) {
+        const a = rnd() * TAU, v = 150 + rnd() * 330, rad = 3 + rnd() * 5.5, born = rnd() * 0.15, col = f.cols[i % f.cols.length];
+        const tt = t - born;
+        if (tt <= 0) continue;
+        const x = cx + Math.cos(a) * (R0 * 0.5 + v * tt * (1 - 0.3 * tt)), y = cy + Math.sin(a) * (R0 * 0.5 + v * tt * (1 - 0.3 * tt)) + 260 * tt * tt;
+        c.globalAlpha = clamp(1.4 - tt, 0, 1) * 0.95; c.fillStyle = col;
+        c.beginPath(); c.arc(x, y, rad * (1 - 0.3 * tt), 0, TAU); c.fill();
+      }
+    }
+  }
+  c.globalAlpha = 1;
+  if (!live) T.fx = [];
+  return live;
+}
 function knock3(dir, amp, now) {                        // the block rocks about the axis lying across a push
   const T = S3, v = m3vec(T.R, AX3[dir]), m = Math.hypot(v[0], v[1]);
   if (m < 0.05) return;
@@ -5138,6 +5229,7 @@ function tap3(i, x, y) {
     kick(A.T1 + A.T2 + 800);
     return;
   }
+  const freeBefore = calm ? null : new Set(open3());       // to see which arrows this move sets free
   for (const c of A.cells) T.occ[c] = -1;
   A.way = way3(A, ln.lane, true);
   A.laneLen = ln.lane.length;
@@ -5150,6 +5242,7 @@ function tap3(i, x, y) {
   combo = now - lastGo < 1500 ? combo + 1 : 0; lastGo = now;
   sfx.go(combo); buzz(10);
   if (A.keyFor >= 0) { const g = T.gates[A.keyFor]; g.open = true; g.openAt = now + 140; sfx.lift(0.14); }      // its seal lifts
+  if (!calm) juice3(A, now, freeBefore, combo);
   let late = 0, close = false;                           // every arrow that leaves is a move off each countdown
   A.timer = 0;
   for (const B of T.arrows) {
@@ -5266,6 +5359,8 @@ function look3(A, idx, now) {
     else { A.state = 'idle'; A.way = null; }
     live = true;
   }
+  const nod = now - A.pulseAt;                           // set free by the last move: it swells once
+  if (nod >= 0 && nod < 520) { lw *= 1 + 0.6 * Math.sin((Math.PI * nod) / 520); live = true; } else if (nod < 0 && nod > -900) live = true;
   const red = now - A.redAt;
   if (red >= 0 && red < 700) { stopped = red < 420 ? 1 : 1 - (red - 420) / 280; live = true; }
   const hit = now - A.hitAt;
@@ -5379,6 +5474,15 @@ function inkSheet3(c, f, list, now, clip, part) {
     c.beginPath(); c.moveTo(m.x - r, m.y - r); c.lineTo(m.x + r, m.y + r); c.moveTo(m.x + r, m.y - r); c.lineTo(m.x - r, m.y + r); c.stroke();
   }
   c.globalAlpha = 1;
+  const sw = T.sweep && T.sweep[f];
+  if (sw) {                                               // this side is clear: a stroke of highlighter goes across it
+    const e = (now - sw.t0) / (650 * fxSlow), D = sh.w + sh.h;
+    if (e > 0 && e < 1) {
+      const pos = (-0.15 + 1.3 * e) * D, g = c.createLinearGradient(pos / 2 - 1.6, pos / 2 - 1.6, pos / 2 + 1.6, pos / 2 + 1.6);
+      g.addColorStop(0, 'rgba(255,226,90,0)'); g.addColorStop(0.5, theme.dark ? 'rgba(255,226,90,0.42)' : 'rgba(255,226,90,0.7)'); g.addColorStop(1, 'rgba(255,226,90,0)');
+      c.fillStyle = g; c.fillRect(u0, v0, u1 - u0, v1 - v0);
+    }
+  }
 }
 /* A countdown is a counter at the arrow's tail with a pip for every move it has left: readable whichever way up the block is. */
 const PIPS3 = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
@@ -5455,6 +5559,8 @@ function draw3(now) {
   flying(true);
   if (T.marks.length && now - T.marks[0].t > 800) T.marks.shift();
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  T.ox = T.ox || 0; T.oy = T.oy || 0;
+  drawFx3(c, R, now);
   if (T.fin && T.fin.shell && now >= T.fin.t0 + T.fin.dur) shellNext3(null);
 }
 
@@ -5691,6 +5797,7 @@ function drawGL3(now) {
   if (T.pvLast && T.pvLast !== T.pv) for (const r of T.pvLast.runs) if (!r.fly) T.tex[r.f].dirty = true;
   T.pvLast = T.pv;
   if (T.marks.length && now - T.marks[0].t > 800) T.marks.shift();
+  for (const f in T.sweep) { const e = now - T.sweep[f].t0; if (e > -40 && e < 700 * fxSlow) T.tex[f].dirty = true; else if (e >= 700 * fxSlow) { T.tex[f].dirty = true; delete T.sweep[f]; } }
   if (T.redraw) { for (const t of tiles) t.dirty = true; T.redraw = false; }
   for (const s of T.tex) if (s.dirty) { s.dirty = false; for (const k of s.tiles) tiles[k].dirty = true; }
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -5814,6 +5921,7 @@ function drawGL3(now) {
     if (g.geo.dot.fly) { c.fillStyle = rgba(g.alpha * (1 - t0 / reach)); c.beginPath(); c.arc(q0[0] + T.ox, q0[1] + T.oy, (PEN.finish ? g.lw / 2 : 0.105 * T.hk * g.A.wk) * T.s * T.zoom * q0[2], 0, TAU); c.fill(); }
     any = true;
   }
+  if (drawFx3(c, R, now)) any = true;
   c.globalAlpha = 1;
   T.air = any;
   if (T.fin && T.fin.shell && now >= T.fin.t0 + T.fin.dur) {       // the shell has come apart: keep a picture of it, and bring on what was inside
@@ -5856,9 +5964,10 @@ function drawNet3() {
       for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) if (sh.cells[v * w + u] >= 0) c.rect(u - 0.03, v - 0.03, 1.06, 1.06);
       c.fill();
       c.globalAlpha = facing ? 1 : 0.42;
-      c.strokeStyle = theme.ink; c.lineWidth = 0.42;
+      c.lineWidth = 0.42;
       for (const A of T.arrows) {
         if ((A.state !== 'idle' && A.state !== 'bump') || !A.sheets.includes(f)) continue;
+        c.strokeStyle = rgb(inkOf3(A));
         const g = A.g0 || (A.g0 = cut3(A.rest, 0, A.k, A.wk));
         if (g) for (const r of g.runs) if (r.f === f) c.stroke(r.path);
       }

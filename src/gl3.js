@@ -231,6 +231,7 @@ function drawGL3(now) {
   if (T.pvLast && T.pvLast !== T.pv) for (const r of T.pvLast.runs) if (!r.fly) T.tex[r.f].dirty = true;
   T.pvLast = T.pv;
   if (T.marks.length && now - T.marks[0].t > 800) T.marks.shift();
+  for (const f in T.sweep) { const e = now - T.sweep[f].t0; if (e > -40 && e < 700 * fxSlow) T.tex[f].dirty = true; else if (e >= 700 * fxSlow) { T.tex[f].dirty = true; delete T.sweep[f]; } }
   if (T.redraw) { for (const t of tiles) t.dirty = true; T.redraw = false; }
   for (const s of T.tex) if (s.dirty) { s.dirty = false; for (const k of s.tiles) tiles[k].dirty = true; }
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -354,6 +355,7 @@ function drawGL3(now) {
     if (g.geo.dot.fly) { c.fillStyle = rgba(g.alpha * (1 - t0 / reach)); c.beginPath(); c.arc(q0[0] + T.ox, q0[1] + T.oy, (PEN.finish ? g.lw / 2 : 0.105 * T.hk * g.A.wk) * T.s * T.zoom * q0[2], 0, TAU); c.fill(); }
     any = true;
   }
+  if (drawFx3(c, R, now)) any = true;
   c.globalAlpha = 1;
   T.air = any;
   if (T.fin && T.fin.shell && now >= T.fin.t0 + T.fin.dur) {       // the shell has come apart: keep a picture of it, and bring on what was inside
