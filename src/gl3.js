@@ -328,7 +328,7 @@ function drawGL3(now) {
   for (const g of list) {
     const fr = g.geo.flyB && g.geo.runs.find(r => r.fly);
     if (!fr) continue;
-    ink = PEN.finish && g.colA ? g.colA : theme.inkC;        // a strip keeps its own colour in the air
+    ink = g.colA || theme.inkC;                              // an arrow keeps its own ink in the air
     const fb = g.geo.flyB, d = AX3[fb.d], n = AX3[fb.n], E = fb.E, wv = [0, 0, 0];
     if (m3vec(R, n)[2] < -0.15) continue;
     wv[3 - (fb.d >> 1) - (fb.n >> 1)] = 1;

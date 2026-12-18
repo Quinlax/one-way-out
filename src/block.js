@@ -637,7 +637,8 @@ function viewTo3(n) {                                    // bring one side to th
 /* ---------- how each arrow looks this frame ---------- */
 function look3(A, idx, now) {
   if (A.state === 'gone') { A.live = false; return null; }
-  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : PEN.finish ? theme.stripC[(A.ci | 0) % theme.stripC.length] : theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
+  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : theme.stripC[(A.ci | 0) % theme.stripC.length],      // each arrow in its own ink
+      glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
     if (e < 0) { A.live = true; return null; }
@@ -673,7 +674,7 @@ function look3(A, idx, now) {
   if (!geo || alpha <= 0) return null;
   const fx = A.fx || (A.fx = {});
   if (PEN.finish) lw = SW3(A.wk) * (0.88 + 0.12 * (lw / (S3.lw * A.wk)));       // a strip only thickens a touch when pressed or knocked
-  fx.A = A; fx.geo = geo; fx.col = stopped > 0 || A.gold || PEN.finish ? rgb(col) : theme.ink; fx.colA = col; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
+  fx.A = A; fx.geo = geo; fx.col = rgb(col); fx.colA = col; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
   fx.fly = geo.head.fly;
   return fx;
 }

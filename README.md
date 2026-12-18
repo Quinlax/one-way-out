@@ -8,10 +8,10 @@ On a phone, open that address in Chrome or Samsung Internet and choose **Install
 
 ## What is in the game
 
-- Pages in chapters, the arrows laid on as coloured paper strips with a picture hidden under every page, each chapter with an idea of its own: gold arrows to free in the fewest moves, swinging slashes, countdowns, Thin Ice (one mistake restarts the page), Without a Net (no hints), and more.
+- Pages in chapters, every arrow in its own ink and a picture hidden under every page, each chapter with an idea of its own: gold arrows to free in the fewest moves, swinging slashes, countdowns, Thin Ice (one mistake restarts the page), Without a Net (no hints), and more.
 - Paper Blocks: the same rules on 3D blocks, bound in volumes that end on a monument, with a gold block in every volume.
 - Rush (three minutes of quick pages) and Zen (endless calm pages, no hearts or stars).
-- A daily page and a daily block, stamps, a sketchbook of uncovered pictures, and a new paper for every rank.
+- A daily page and a daily block, stamps, a sketchbook of uncovered pictures, and a new pen for every rank.
 
 ## What is here
 

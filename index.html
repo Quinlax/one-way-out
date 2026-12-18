@@ -2405,26 +2405,28 @@ let lwNow = LW;                                       // the pen for this page: 
 /* ---------- papers: each rank comes with a paper of its own, the card the arrows are cut from. It changes how they
    look, never the puzzle. (Saved under the old pen names, so nobody loses the one they picked.) ---------- */
 const PENS = [
-  { id: 'drawing', name: 'Plain card', what: 'Smooth card, the paper the book was made of' },
-  { id: 'ball', name: 'Kraft', what: 'Brown wrapping paper, flecked' },
-  { id: 'liner', name: 'Linen', what: 'Card with a fine woven grain' },
-  { id: 'fountain', name: 'Washi', what: 'Japanese paper with a pattern of dots' },
-  { id: 'ruling', name: 'Graph paper', what: 'Ruled in a fine grid' },
-  { id: 'burin', name: 'Marbled', what: 'Swirled like the inside of an old book' },
-  { id: 'broad', name: 'Origami', what: 'Every strip folded down the middle' },
-  { id: 'brush', name: 'Gold leaf', what: 'A sheen of metal that catches the light' },
+  { id: 'drawing', name: 'Drawing pen', what: 'The pen the book was drawn with' },
+  { id: 'ball', name: 'Ballpoint', what: 'A finer line, a blob where it starts' },
+  { id: 'liner', name: 'Fine liner', what: 'Thin and even, with open heads' },
+  { id: 'fountain', name: 'Fountain pen', what: 'A small nib: thin across, thicker down' },
+  { id: 'ruling', name: 'Ruling pen', what: 'Square corners, long sharp heads' },
+  { id: 'burin', name: 'Burin', what: 'Every line cut as a groove' },
+  { id: 'broad', name: 'Broad nib', what: 'A wide nib, held almost flat' },
+  { id: 'brush', name: 'Brush', what: 'Goes down fine, swells to the head' },
 ];                                                    // PENS[i] comes with RANKS[i]
 const PEN_INK = {
-  drawing: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'plain' },
-  ball: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'kraft' },
-  liner: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'linen' },
-  fountain: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'washi' },
-  ruling: { w: 1, r: 0.2, head: headStrip, dot: null, finish: 'graph' },
-  burin: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'marble' },
-  broad: { w: 1, r: 0.3, head: headStrip, dot: null, finish: 'origami' },
-  brush: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'gold' },
+  drawing: { w: 1, r: 0.34, head: headDraft, dot: dotRound },
+  ball: { w: 0.72, r: 0.3, head: headSmall, dot: dotBlob },
+  liner: { w: 0.58, r: 0.24, head: headOpen, open: true, dot: dotRing, ring: 0.85 },
+  fountain: { w: 1, r: 0.34, head: headDraft, dot: dotPool, nib: [1.55, 0.7, -25] },
+  ruling: { w: 0.85, r: 0.015, head: headLong, dot: dotTick, ring: 1, cap: 'butt', join: 'miter' },
+  burin: { w: 1.55, r: 0.34, head: headDraft, dot: dotRingL, ring: 0.42, groove: 0.36 },
+  broad: { w: 1, r: 0.3, head: headWedge, dot: null, nib: [2.6, 0.55, -12] },
+  brush: { w: 1.35, r: 0.42, head: headBrush, dot: null, taper: true },
 };
-const STRIP_W = 0.5;                                   // how wide a strip of card is, in cells: the page shows through the gaps
+let drops = [];                                         // ink flicked off the edge of the sheet by arrows leaving it
+let manyInk = true, inkBold = 1;                        // trial switches for the ink look
+const STRIP_W = 0.5;                                    // (paper strips: kept for a later trial, not used by any pen)
 let PEN = PEN_INK.drawing;
 function usePen(id) { PEN = PEN_INK[id] || PEN_INK.drawing; }
 const pensOpen = () => (typeof rankOf === 'function' ? rankOf(starsAll()).i : 0) + 1;
@@ -2843,6 +2845,32 @@ function drawArt(c, now) {
   c.restore();
 }
 
+/* a splash of ink at the edge of the sheet: a blot that spreads and a few drops thrown on out, all gone in under half a second */
+function drawDrops(c, now) {
+  let live = 0;
+  for (const d of drops) {
+    const e = (now - d.t0) / 520;
+    if (e < 0) { live++; continue; }
+    if (e >= 1) continue;
+    live++;
+    const q = 1 - Math.pow(1 - e, 3), fade = 1 - e * e, k = d.big ? 1.35 : 1;
+    c.fillStyle = d.col; c.globalAlpha = 0.85 * fade;
+    c.beginPath(); c.arc(d.x, d.y, (0.12 + 0.24 * q) * k * (1 - 0.55 * e), 0, TAU); c.fill();
+    let r = d.seed * 9301 + 49297;
+    const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    const base = Math.atan2(d.uy, d.ux), n = d.big ? 9 : 6;
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = base + (rnd() - 0.5) * 2.2, go = (0.4 + rnd() * 1.1) * q * k, rad = (0.06 + rnd() * 0.09) * k * (1 - 0.65 * e);
+      const x = d.x + Math.cos(a) * go, y = d.y + Math.sin(a) * go;
+      c.moveTo(x + rad, y); c.arc(x, y, rad, 0, TAU);
+    }
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  if (!live) drops = [];
+}
+
 /* The sign plate behind the grid, as a true outline rather than a staircase of cells. */
 function plateFor(shape, w, h, mask) {
   const paths = [], b = { x0: -0.4, y0: -0.4, x1: w + 0.4, y1: h + 0.4 };
@@ -3029,7 +3057,7 @@ function openLevel(kind, num, run) {
   gates = G.gates.map(g => ({ cell: g.cell, key: g.key, sym: g.sym, x: (g.cell % G.w) + 0.5, y: Math.floor(g.cell / G.w) + 0.5, open: false, openAt: -1e9, hitAt: -1e9 }));
   gates.forEach((g, gi) => { arrows[g.key].keyFor = gi; arrows[g.key].sym = g.sym; });
   occ = makeOcc(L.w, L.h, arrows, gates, L.bridge);
-  L.artP = null; L.artAt = -1;
+  L.artP = null; L.artAt = -1; drops = [];
   popAt = new Float64Array(L.w * L.h).fill(-1e9);
   hist = []; L.undo = !!L.swing || arrows.some(A => A.timer > 0);
   const lives = L.rule === 'onelife' && save.hearts ? 1 : 3;                 // Thin Ice: one mistake starts the page again
@@ -3213,6 +3241,14 @@ function depart(A, end, ln, now) {
   const bends = ln.path.reduce((n, c) => n + (L.mir[c] ? 1 : 0), 0);
   A.T = calm ? 1 : clamp(150 + A.D * 17 + bends * 70, 220, 780);          // a little slower round bends, so the eye can follow
   A.t = now; A.state = 'out';
+  if (!calm && L.w) {                                     // where it crosses the edge of the sheet it flicks a little of its ink
+    const from = ln.path.length ? ln.path[ln.path.length - 1] : end ? A.cells[0] : A.cells[A.k], D4 = [[1, 0], [0, 1], [-1, 0], [0, -1]][A.out] || [0, 0];
+    const ex = (from % L.w) + 0.5 + D4[0] * 0.5, ey = Math.floor(from / L.w) + 0.5 + D4[1] * 0.5, at = now + leaveTime(A, ln.path.length + 0.5);
+    const gold = L.kind === 'rescue' && A.i === L.target;
+    drops.push({ x: ex, y: ey, ux: D4[0], uy: D4[1], t0: at, col: rgb(gold ? goldC() : manyInk ? stripOf(A) : theme.inkC), seed: A.i * 7 + moves, big: combo >= 4 });
+    if (drops.length > 40) drops.splice(0, drops.length - 40);
+    kick(at - now + 600);
+  }
   if (!calm) {
     // each vacated cell's dot pops as the tail passes over it, and each deflector twitches as the head turns on it
     for (let j = 0; j <= A.k; j++) {
@@ -3434,7 +3470,7 @@ function finish() {
   if (gain.best) noteText += ' A new best time.';
   if (gain.rankUp) {                                   // a new rank brings its pen, and the next page is drawn with it
     const np = PENS[Math.min(PENS.length - 1, rankOf(starsAll()).i)];
-    noteText += ' New rank: ' + gain.rankUp + ', and a new paper for the arrows: ' + np.name.toLowerCase() + '.';
+    noteText += ' New rank: ' + gain.rankUp + ', with a new pen: the ' + np.name.toLowerCase() + '.';
     save.pen = np.id; usePen(np.id); persist();
   }
   persist();
@@ -3488,7 +3524,7 @@ function streakFx(n) {
 /* ---------- the pen case, under Stamps: every rank's pen, the one in use marked ---------- */
 function buildPens(box) {
   const sec = el('section', 'book pens'), head = el('div', 'book-h'), grid = el('div', 'pen-grid'), open = pensOpen();
-  head.appendChild(el('h2', '', 'Papers')); head.appendChild(el('p', 'book-n', open + ' of ' + PENS.length));
+  head.appendChild(el('h2', '', 'Pens')); head.appendChild(el('p', 'book-n', open + ' of ' + PENS.length));
   sec.appendChild(head);
   PENS.forEach((pd, i) => {
     const on = i < open, cur = save.pen === pd.id || (!save.pen && i === 0), b = el('button', 'pen' + (on ? '' : ' shut') + (cur ? ' cur' : ''));
@@ -3676,7 +3712,7 @@ function starInto(p, x, y, r) {
 function look(A, idx, now) {
   if (A.state === 'gone') return null;
   const k = A.k, gold = !!A.gold || (!!L && !S3 && L.kind === 'rescue' && idx === L.target);
-  let off = 0, grow = 1, lw = lwNow, col = gold ? goldC() : stripOf(A), glow = 0, stopped = 0;
+  let off = 0, grow = 1, lw = lwNow * inkBold, col = gold ? goldC() : manyInk ? stripOf(A) : theme.inkC, glow = 0, stopped = 0;
   let peel = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
@@ -3856,7 +3892,7 @@ function brushPath(Q, R, lw, two) {
   const m = pts.length, S = [0];
   for (let i = 1; i < m; i++) S.push(S[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
   const T = S[m - 1] || 1, Lp = [], Rp = [];
-  const wAt = t => { const u = two ? 1 - Math.abs(2 * t - 1) : Math.min(1, t / 0.82), e = 1 - (1 - u) * (1 - u); return lw * (two ? 0.55 + 0.45 * e : 0.34 + 0.66 * e); };
+  const wAt = t => { const u = two ? 1 - Math.abs(2 * t - 1) : Math.min(1, t / 0.82), e = 1 - (1 - u) * (1 - u); return lw * (two ? 0.62 + 0.38 * e : 0.56 + 0.44 * e); };      // fine at the tail, never a broken hairline
   for (let i = 0; i < m; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(m - 1, i + 1)], tl = Math.hypot(b.x - a.x, b.y - a.y) || 1, tx = (b.x - a.x) / tl, ty = (b.y - a.y) / tl, h = wAt(S[i] / T) / 2;
     Lp.push(pts[i].x - ty * h, pts[i].y + tx * h); Rp.push(pts[i].x + ty * h, pts[i].y - tx * h);
@@ -3980,7 +4016,7 @@ function draw(now) {
   ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * X, dpr * Y);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   drawFrame(ctx, L.plate, S);
-  if (PEN.finish) drawArt(ctx, now);
+  drawArt(ctx, now);
   // the dot grid of the page; a dot pops as an arrow's tail passes over it
   if (!PEN.finish) {
   const r0 = Math.max(1.4 / S, 0.055), wp = winAt >= 0 && !calm ? (now - winAt) / 900 : -1, rip = wp >= 0 && wp < 1.5;
@@ -4035,6 +4071,7 @@ function draw(now) {
     } else paint(ctx, VS, A, fx, now);
     if (pass && A.overs && A.overs.size) moving.push(A);
   }
+  if (drops.length) drawDrops(ctx, now);
   for (const b of L.bridges) {
     if (b.x < wx0 || b.x > wx1 || b.y < wy0 || b.y > wy1) continue;
     const o = (b.over ? occ.v : occ.h)[b.cell], top = [];
@@ -5208,7 +5245,8 @@ function viewTo3(n) {                                    // bring one side to th
 /* ---------- how each arrow looks this frame ---------- */
 function look3(A, idx, now) {
   if (A.state === 'gone') { A.live = false; return null; }
-  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : PEN.finish ? theme.stripC[(A.ci | 0) % theme.stripC.length] : theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
+  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : theme.stripC[(A.ci | 0) % theme.stripC.length],      // each arrow in its own ink
+      glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
     if (e < 0) { A.live = true; return null; }
@@ -5244,7 +5282,7 @@ function look3(A, idx, now) {
   if (!geo || alpha <= 0) return null;
   const fx = A.fx || (A.fx = {});
   if (PEN.finish) lw = SW3(A.wk) * (0.88 + 0.12 * (lw / (S3.lw * A.wk)));       // a strip only thickens a touch when pressed or knocked
-  fx.A = A; fx.geo = geo; fx.col = stopped > 0 || A.gold || PEN.finish ? rgb(col) : theme.ink; fx.colA = col; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
+  fx.A = A; fx.geo = geo; fx.col = rgb(col); fx.colA = col; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
   fx.fly = geo.head.fly;
   return fx;
 }
@@ -5750,7 +5788,7 @@ function drawGL3(now) {
   for (const g of list) {
     const fr = g.geo.flyB && g.geo.runs.find(r => r.fly);
     if (!fr) continue;
-    ink = PEN.finish && g.colA ? g.colA : theme.inkC;        // a strip keeps its own colour in the air
+    ink = g.colA || theme.inkC;                              // an arrow keeps its own ink in the air
     const fb = g.geo.flyB, d = AX3[fb.d], n = AX3[fb.n], E = fb.E, wv = [0, 0, 0];
     if (m3vec(R, n)[2] < -0.15) continue;
     wv[3 - (fb.d >> 1) - (fb.n >> 1)] = 1;
@@ -6223,12 +6261,12 @@ function start(data) {
   }
   if (!save.seen.s2News) {                               // stages 2 to 4: chapters with ideas of their own, Rush and Zen, pens
     save.seen.s2News = 1; persist();
-    if ((save.best | 0) > 4) laterToast = 'New: Rush and Zen on the cover, eight new chapters, and a paper for every rank. Pick papers under Stamps in the contents.';
+    if ((save.best | 0) > 4) laterToast = 'New: Rush and Zen on the cover, eight new chapters, and a pen for every rank. Pick pens under Stamps in the contents.';
     if (laterToast && !save.news && !introQueue.length && $('introSheet').hidden && $('cover').hidden) { showToast(laterToast, 8000); laterToast = ''; }
   }
   if (!save.seen.s3News) {                               // the pages were remade in paper
     save.seen.s3News = 1; if ((save.best | 0) > 4) save.seen.t_art = 1; persist();
-    if ((save.best | 0) > 4) laterToast = 'The pages are remade: coloured paper strips, sheets the size of your screen, and a picture hidden under every page.' + (save.redo ? ' A page you had half done starts again.' : '');
+    if ((save.best | 0) > 4) laterToast = 'The pages are redrawn: every arrow in its own ink, sheets the size of your screen, and a picture hidden under every page.' + (save.redo ? ' A page you had half done starts again.' : '');
     delete save.redo;
     if (laterToast && !save.news && !introQueue.length && $('introSheet').hidden && $('cover').hidden) { showToast(laterToast, 8000); laterToast = ''; }
   }
