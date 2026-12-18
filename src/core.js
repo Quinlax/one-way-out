@@ -142,6 +142,10 @@ function picIndex(c, i) {
   return i === 4 ? (c * 2 - 1) % PICS.length : i === 8 ? (c * 2) % PICS.length : -1;
 }
 const picLevel = k => (k === 0 ? 10 : k % 2 ? Math.ceil(k / 2) * 10 + 5 : (k / 2) * 10 + 9);
+/* the picture hidden under a page: they come round in turn, a new colouring each chapter */
+/* pages are made the shape of the screen they are played on (the game sets PAGE_ASPECT); 1.6 elsewhere */
+const ASPECT = () => (typeof PAGE_ASPECT === 'number' && PAGE_ASPECT > 1 ? PAGE_ASPECT : 1.6);
+const pageArt = n => PICS[(Math.max(1, n) - 1) % PICS.length].key;
 const GRAND_STYLES = ['spiral', 'weave', 'thread', 'trunks', 'scatter', 'spiral', 'thread', 'weave'];
 
 function levelSpec(level) {
@@ -150,7 +154,7 @@ function levelSpec(level) {
   let kind = c === 0 ? FIRST_KINDS[i] : (ch.kinds || PAGE_KINDS)[i];
   if (kind === 'swing' && level < swingsFrom) kind = 'clear';
   let w, h;
-  if (c === 0) { [w, h] = FIRST[kind === 'quick' ? i - 2 : i]; }
+  if (c === 0) { [w, h] = FIRST[kind === 'quick' ? i - 2 : i]; if (i >= 3) h = Math.max(h, Math.round(w * ASPECT())); }
   else {
     // Pages keep growing through the book: each chapter swells in a wave and ends on its biggest page.
     const base = Math.min(24, 13 + 1.4 * c) + (mech === 'grand' ? 2 : 0);
@@ -159,21 +163,17 @@ function levelSpec(level) {
     else if (kind === 'swing') w = Math.min(16, Math.round(base - 2 + WAVE[i] * 0.4));       // the swing solver has to search every page
     else if (kind === 'rescue') w = Math.round(base + WAVE[i] * 0.6);
     w = clampN(w, 9, 29);
-    h = Math.round(w * 1.6);                               // as tall as a phone screen allows, so cells stay as big as they can
+    h = Math.round(w * ASPECT());                          // as tall as the screen it is played on, so cells stay as big as they can
   }
   let shape = 'panel';
   const grand = c > 0 && i === 9;
-  if (grand) { w = Math.min(28, w); h = Math.round(w * 1.6); }
-  const pk = picIndex(c, i), pic = pk < 0 ? null : PICS[pk];
-  if (pic && kind === 'swing') kind = 'clear';             // a picture page is never a swing page: its size would outgrow the swing search       // picture pages: one to end the first chapter, then two a chapter
-  if (pic) shape = pic.key;
-  else if (!grand && level >= 7 && (kind === 'clear' || (kind === 'rescue' && c > 0)) && (i === 1 || i === 7 || (c > 0 && i === 3) || (c === 0 && i === 6) || (mech === 'knots' && i === 5)))
-    shape = SHAPE_CYCLE[(c * 3 + (i === 7 ? 1 : i === 3 ? 2 : i === 5 ? 4 : 0)) % SHAPE_CYCLE.length];
-  [w, h] = sizeFor(shape, w, h);
+  if (grand) { w = Math.min(28, w); h = Math.round(w * ASPECT()); }
+  // Every page is a full sheet; under its arrows there is a picture, uncovered as they leave.
+  const pic = null, art = pageArt(level);
   const tier = c >= 8 ? 7 : c, cells = w * h * SHAPE_INFO[shape].f;
   const spec = { w, h, shape, style: pic ? (pic.sym ? 'mirror' : c % 2 ? 'thread' : 'scatter') : c === 0 ? FIRST_STYLES[i] : STYLE_CYCLE[(i + c * 3) % 10],
     maxLen: level <= 2 ? 4 : c === 0 ? clampN(4 + Math.floor(level / 2), 5, 10) : clampN(Math.round(w * (c % 8 === 7 ? 0.95 : 0.72)), 9, 24), minLen: level <= 2 ? 2 : level <= 5 ? 3 : 4, free: level <= 10 ? 0.3 : Math.max(0.1, 0.25 - 0.03 * c), cross: 0, mirrors: 0, gates: 0, timers: 0, twoway: 0, slack: 4, seed: level * 100003 };
-  spec.kind = kind; spec.grand = grand;
+  spec.kind = kind; spec.grand = grand; spec.art = art;
   if (grand && kind === 'clear') { spec.style = GRAND_STYLES[c % GRAND_STYLES.length]; if (spec.style === 'weave' && !(spec.cross > 0)) spec.style = 'thread'; }
   if (level <= 2) spec.gentle = true;
   if (tier >= 1) spec.cross = tier === 1 ? 0.22 + 0.02 * i : 0.1 + r() * 0.16;
@@ -206,16 +206,16 @@ function levelSpec(level) {
 /* tier = how many chapters' rules the player has met (0..5) */
 function dailySpec(dateInt, tier) {
   const r = rngFrom(dateInt * 31 + 7);
-  let w = 15 + Math.floor(r() * 4) + Math.min(3, tier), h = Math.round(w * 1.6), shape = 'panel';
-  if (r() < 0.6) shape = SHAPE_CYCLE[Math.floor(r() * SHAPE_CYCLE.length)];
-  [w, h] = sizeFor(shape, w, h);
+  let w = 15 + Math.floor(r() * 4) + Math.min(3, tier), h = Math.round(w * ASPECT()), shape = 'panel';
+  r();                                                       // (was the shape; the draw is kept so the rest of the page stays as it was)
   const style = STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)];
   const sp = withStyle({ w, h, shape, style, maxLen: clampN(Math.round(w * 0.75), 11, 18), minLen: 4, free: 0.12, cross: tier >= 1 ? 0.2 : 0, mirrors: tier >= 2 ? Math.round(w * h * SHAPE_INFO[shape].f * 0.018) : 0,
                      gates: tier >= 3 ? 2 : 0, timers: tier >= 4 ? 2 : 0, twoway: tier >= 5 ? 0.15 : 0, slack: 3, seed: dateInt * 7 + tier });
   const k = dateInt % 3;                                   // the daily page takes turns: clear it, free the gold arrow, swing
-  sp.kind = k === 1 ? 'rescue' : k === 2 && tier >= 2 ? 'swing' : 'clear';
+  sp.kind = k === 1 ? 'rescue' : k === 2 && tier >= 2 ? 'swing' : 'clear'; sp.art = PICS[(dateInt * 7) % PICS.length].key;
   if (sp.kind === 'rescue') { sp.par = [5, 9]; sp.timers = 0; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
-  if (sp.kind === 'swing') { sp.w = Math.min(sp.w, 16); sp.h = Math.round(sp.w * 1.6); if (sp.shape !== 'panel') { sp.shape = 'panel'; } sp.timers = 0; sp.gates = Math.min(sp.gates, 1); sp.mirrors = Math.max(sp.mirrors, 6); sp.swings = 2; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
+  if (sp.kind === 'swing') { sp.w = Math.min(sp.w, 16, Math.floor(Math.sqrt(420 / ASPECT()))); sp.h = Math.round(sp.w * ASPECT());      // about as many cells as the swing solver handles quickly, whatever the screen shape
+    if (sp.shape !== 'panel') { sp.shape = 'panel'; } sp.timers = 0; sp.gates = Math.min(sp.gates, 1); sp.mirrors = Math.max(sp.mirrors, 6); sp.swings = 2; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
   return sp;
 }
 
@@ -431,7 +431,7 @@ function buildBoard(w, h, mask, maskCount, rng, spec) {
   /* free-hand filler: grow a body backwards from a head whose lane is clear */
   function grow(head, dir, want) {
     const ray = new Set(rayOf(head, dir)), cells = [head];
-    let back = (dir + 2) % 4, cur = step(head, back), guard = 0;
+    let back = (dir + 2) % 4, cur = step(head, back), guard = 0, run = 1;
     cells.push(cur);
     const okSym = c => !sym || (T(c) !== c && !cells.includes(T(c)));
     const ownCross = (t, ax) => {
@@ -451,7 +451,8 @@ function buildBoard(w, h, mask, maskCount, rng, spec) {
           if (ray.has(n1) || !okSym(n1)) continue;
           let touch = 0;                              // keep bodies legible: discourage folding back on itself
           for (let e = 0; e < 4; e++) { const t = step(n1, e); if (t >= 0 && t !== cur && cells.includes(t)) touch++; }
-          let wt = d === back ? 2.2 : 1;
+          // clean lines: long straight runs, and never a turn straight after a turn (that is what makes a wiggle)
+          let wt = d === back ? (run >= 8 ? 1.6 : 4.2) : run < 2 ? 0.08 : 1;
           if (touch) wt *= 0.22;
           if (tight) wt *= open[n1] ? 6 : 1 + Math.min(2, rayCnt[n1]);   // loose-end boards: lie across lanes that are still open
           opts.push([wt, d, [n1]]); tot += wt;
@@ -463,9 +464,12 @@ function buildBoard(w, h, mask, maskCount, rng, spec) {
         }
       }
       if (!opts.length) break;
+      // boxed in straight after a turn: end the arrow here rather than wiggle, if it is long enough already
+      if (run < 2 && cells.length >= Math.max(3, floor) && !opts.some(q => q[1] === back)) break;
       let pick = rng() * tot, o = opts[opts.length - 1];
       for (const q of opts) { pick -= q[0]; if (pick <= 0) { o = q; break; } }
       for (const c of o[2]) cells.push(c);
+      run = o[1] === back ? run + o[2].length : o[2].length;
       cur = o[2][o[2].length - 1]; back = o[1];
     }
     return cells.reverse();
@@ -713,7 +717,10 @@ function tighten(w, h, mask, arrows, gates, bridge, rng, target, minPlug, sym) {
   const dropCell = A => { const c = A.cells.shift(); occ.h[c] = occ.v[c] = -1; };
   /* lengthen arrow A (and its twin) backwards by one cell if the page still clears */
   const growTail = (A, A2) => {
-    for (const d of shuffled([0, 1, 2, 3])) {
+    // carry on straight first; turn only where the tail has run straight for two cells, so tails do not wiggle
+    const C = A.cells, td = C.length > 1 ? dirOf(C[1], C[0]) : -1, straight = C.length < 3 || dirOf(C[2], C[1]) === td;
+    const order = td < 0 ? shuffled([0, 1, 2, 3]) : [td].concat(straight ? shuffled([(td + 1) % 4, (td + 3) % 4]) : []);
+    for (const d of order) {
       const e = stepC(A.cells[0], d), e2 = sym ? T(e) : -1;
       if (!empty(e) || (sym && (e2 === e || !empty(e2) || !A2))) continue;
       addCell(A, e); if (sym) addCell(A2, e2);
@@ -1167,7 +1174,7 @@ function swingify(G, spec, rng) {
 /* A page, with whatever its kind asks for. A gold-arrow or swing page that will not come out right on one seed is
    tried on the next. */
 function generateLevel(spec) {
-  for (let r = 0; r < 6; r++) {
+  for (let r = 0, tries = spec.kind === 'swing' ? 12 : 6; r < tries; r++) {
     const sp = r ? Object.assign({}, spec, { seed: spec.seed + r * 7717 }) : spec, G = generateBase(sp);
     G.kind = spec.kind || 'clear';
     if (G.kind === 'rescue') {
@@ -1195,21 +1202,21 @@ function generateLevel(spec) {
 /* Rush: small pages, a little bigger as you go, now and then a gold arrow; only rules already met, and no countdowns
    (the clock is pressure enough). Zen: roomy, calm pages with no countdowns. */
 function rushSpec(k, seed, tier) {
-  const r = rngFrom(seed + k * 7907), w = Math.min(9, 6 + Math.floor(k / 3)), h = Math.round(w * 1.42), kind = k % 4 === 3 ? 'rescue' : 'clear';
+  const r = rngFrom(seed + k * 7907), w = Math.min(9, 6 + Math.floor(k / 3)), h = Math.round(w * ASPECT()), kind = k % 4 === 3 ? 'rescue' : 'clear';
   const style = ['scatter', 'thread', 'trunks', 'weave', 'spiral', 'scatter'][Math.floor(r() * 6)];
   const sp = withStyle({ w, h, shape: 'panel', style, maxLen: 8, minLen: 3, free: 0.25, cross: tier >= 1 ? 0.15 : 0, mirrors: tier >= 2 && r() < 0.5 ? 3 : 0,
                          gates: tier >= 3 && r() < 0.5 ? 1 : 0, timers: 0, twoway: tier >= 5 ? 0.12 : 0, slack: 4, seed: seed + k * 31337 });
   sp.kind = kind; if (kind === 'rescue') { sp.par = [3, 5]; if (sp.sym) { sp.style = 'scatter'; sp.sym = 0; } }
+  sp.art = PICS[(seed + k * 5) % PICS.length].key;
   return sp;
 }
 function zenSpec(k, seed, tier) {
   const r = rngFrom(seed + k * 4421), w = 12 + Math.floor(r() * 6) + Math.min(4, tier);
-  let shape = 'panel';
-  if (r() < 0.4) shape = SHAPE_CYCLE[Math.floor(r() * SHAPE_CYCLE.length)];
-  const [sw, sh] = sizeFor(shape, w, Math.round(w * 1.42));
+  const shape = 'panel', sw = w, sh = Math.round(w * ASPECT());
+  r();
   const sp = withStyle({ w: sw, h: sh, shape, style: STYLE_CYCLE[Math.floor(r() * STYLE_CYCLE.length)], maxLen: clampN(Math.round(sw * 0.75), 10, 18), minLen: 4, free: 0.2, cross: tier >= 1 ? 0.2 : 0,
                          mirrors: tier >= 2 ? Math.round(sw * sh * 0.02) : 0, gates: tier >= 3 ? 1 : 0, timers: 0, twoway: tier >= 5 ? 0.12 : 0, slack: 4, seed: seed + k * 7717 });
-  sp.kind = 'clear';
+  sp.kind = 'clear'; sp.art = PICS[(seed + k * 3) % PICS.length].key;
   return sp;
 }
 /* ================= end core ================= */

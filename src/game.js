@@ -5,34 +5,36 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TAU = Math.PI * 2, INTRO = 420, LW = 0.15;
 let lwNow = LW;                                       // the pen for this page: never a hairline on a big grid, never a club on a small one
-/* ---------- pens: each rank comes with a pen of its own. A pen changes how the ink goes down, never the puzzle ---------- */
+/* ---------- papers: each rank comes with a paper of its own, the card the arrows are cut from. It changes how they
+   look, never the puzzle. (Saved under the old pen names, so nobody loses the one they picked.) ---------- */
 const PENS = [
-  { id: 'drawing', name: 'Drawing pen', what: 'The pen the book was drawn with' },
-  { id: 'ball', name: 'Ballpoint', what: 'A finer line, a blob where it starts' },
-  { id: 'liner', name: 'Fine liner', what: 'Thin and even, with open heads' },
-  { id: 'fountain', name: 'Fountain pen', what: 'A small nib: thin across, thicker down' },
-  { id: 'ruling', name: 'Ruling pen', what: 'Square corners, long sharp heads' },
-  { id: 'burin', name: 'Burin', what: 'Every line cut as a groove' },
-  { id: 'broad', name: 'Broad nib', what: 'A wide nib, held almost flat' },
-  { id: 'brush', name: 'Brush', what: 'Goes down fine, swells to the head' },
+  { id: 'drawing', name: 'Plain card', what: 'Smooth card, the paper the book was made of' },
+  { id: 'ball', name: 'Kraft', what: 'Brown wrapping paper, flecked' },
+  { id: 'liner', name: 'Linen', what: 'Card with a fine woven grain' },
+  { id: 'fountain', name: 'Washi', what: 'Japanese paper with a pattern of dots' },
+  { id: 'ruling', name: 'Graph paper', what: 'Ruled in a fine grid' },
+  { id: 'burin', name: 'Marbled', what: 'Swirled like the inside of an old book' },
+  { id: 'broad', name: 'Origami', what: 'Every strip folded down the middle' },
+  { id: 'brush', name: 'Gold leaf', what: 'A sheen of metal that catches the light' },
 ];                                                    // PENS[i] comes with RANKS[i]
 const PEN_INK = {
-  drawing: { w: 1, r: 0.34, head: headDraft, dot: dotRound },
-  ball: { w: 0.72, r: 0.3, head: headSmall, dot: dotBlob },
-  liner: { w: 0.58, r: 0.24, head: headOpen, open: true, dot: dotRing, ring: 0.85 },
-  fountain: { w: 1, r: 0.34, head: headDraft, dot: dotPool, nib: [1.55, 0.7, -25] },
-  ruling: { w: 0.85, r: 0.015, head: headLong, dot: dotTick, ring: 1, cap: 'butt', join: 'miter' },
-  burin: { w: 1.55, r: 0.34, head: headDraft, dot: dotRingL, ring: 0.42, groove: 0.36 },
-  broad: { w: 1, r: 0.3, head: headWedge, dot: null, nib: [2.6, 0.55, -12] },
-  brush: { w: 1.35, r: 0.42, head: headBrush, dot: null, taper: true },
+  drawing: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'plain' },
+  ball: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'kraft' },
+  liner: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'linen' },
+  fountain: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'washi' },
+  ruling: { w: 1, r: 0.2, head: headStrip, dot: null, finish: 'graph' },
+  burin: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'marble' },
+  broad: { w: 1, r: 0.3, head: headStrip, dot: null, finish: 'origami' },
+  brush: { w: 1, r: 0.36, head: headStrip, dot: null, finish: 'gold' },
 };
+const STRIP_W = 0.5;                                   // how wide a strip of card is, in cells: the page shows through the gaps
 let PEN = PEN_INK.drawing;
 function usePen(id) { PEN = PEN_INK[id] || PEN_INK.drawing; }
 const pensOpen = () => (typeof rankOf === 'function' ? rankOf(starsAll()).i : 0) + 1;
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const rgb = c => 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
 const blend = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const WHITE = [255, 255, 255], RED = hex('#DD4A2C'), HI_CSS = 'rgb(255,226,90)';
+const WHITE = [255, 255, 255], RED = hex('#DD4A2C'), HI_CSS = 'rgb(255,226,90)', HI = [255, 226, 90];
 
 /* ---------- inks: one per chapter, on notebook paper ---------- */
 const THEMES = {
@@ -49,12 +51,24 @@ const THEMES = {
   chalk:     { paper: '#26332E', card: '#31413A', ink: '#F0ECDF', dark: true, grid: true },    // a blackboard
 };
 const THEME_KEYS = Object.keys(THEMES);
+/* the colours of card the arrows are cut from, for each paper. Neighbours never share one. */
+const STRIPS = {
+  black: ['#E4572E', '#2D7DD2', '#F2A541', '#3BA86B', '#7B61B8', '#2A2D34'], blue: ['#1F3C92', '#3E8ED0', '#F2B134', '#E5685A', '#4FAE9A', '#9B6FC6'],
+  teal: ['#0F5A60', '#2A9D8F', '#E9C46A', '#F4A261', '#E76F51', '#3D5A80'], oxblood: ['#74202C', '#C8443A', '#E38B2F', '#C9A26B', '#6D597A', '#355070'],
+  sepia: ['#5A3A1C', '#B0613A', '#D99A4E', '#6B8F71', '#B5838D', '#3D5A80'], forest: ['#1C4A38', '#E9A23B', '#4A6FA5', '#C9625F', '#8DBF62', '#8A6BB8'],
+  night: ['#F2D16B', '#7FB7E6', '#F08A7E', '#8FD6A8', '#C3A6F0', '#EFE9DC'], violet: ['#48297A', '#8E5BD8', '#E08DBD', '#F2B65C', '#4FB0A9', '#2E3A87'],
+  kraft: ['#2F1D0E', '#A8402D', '#2F5D8A', '#C9762B', '#4E7F52', '#7A4E8C'], blueprint: ['#F2F7FF', '#8EC5FF', '#FFD27A', '#FF9E8A', '#9FE3C1', '#C9B6FF'],
+  chalk: ['#F0ECDF', '#F6C9A0', '#A8D8EA', '#F7E58B', '#C8E6A0', '#F2A7B6'],
+};
 for (const k of THEME_KEYS) {
   const t = THEMES[k];
   t.paperC = hex(t.paper); t.cardC = hex(t.card); t.inkC = hex(t.ink);
   t.boardC = t.dark ? blend(t.paperC, WHITE, 0.045) : blend(t.paperC, WHITE, 0.55);     // the lighter area the puzzle is drawn on
   t.frameC = blend(t.paperC, t.inkC, 0.4); t.dotC = blend(t.boardC, t.inkC, 0.27); t.softC = blend(t.paperC, t.inkC, 0.52);
   t.pageDot = rgb(blend(t.paperC, t.inkC, t.dark ? 0.2 : 0.15));
+  t.stripC = (STRIPS[k] || STRIPS.black).map(hex);
+  { const L2 = q => 0.3 * q[0] + 0.59 * q[1] + 0.11 * q[2], b0 = L2(t.boardC), keep = t.stripC.filter(q => Math.abs(L2(q) - b0) > 42);      // no strip the colour of its own paper
+    if (keep.length >= 4) t.stripC = keep; } t.shadow = t.dark ? 'rgba(0,0,0,0.45)' : 'rgba(58,40,16,0.22)';
 }
 let theme = THEMES.black, paperKey = '', grain = '';
 function setTheme(k) {
@@ -85,6 +99,7 @@ function syncPaper() {
   paperKey = key;
   if (!grain) grain = paperTile() || 'none';
   const r = clamp(S * 0.05, 0.7, 1.7), st = $('paper').style, d = theme.pageDot;
+  if (PEN.finish) { st.backgroundImage = grain === 'none' ? 'none' : 'url(' + grain + ')'; st.backgroundSize = '180px 180px'; st.backgroundPosition = '0 0'; return; }
   st.backgroundImage = (grain === 'none' ? 'none' : 'url(' + grain + ')') + ', radial-gradient(circle, ' + d + ' 0, ' + d + ' ' + r.toFixed(2) + 'px, transparent ' + (r + 0.7).toFixed(2) + 'px)';
   st.backgroundSize = '180px 180px, ' + S + 'px ' + S + 'px';
   st.backgroundPosition = '0 0, ' + cam.x + 'px ' + cam.y + 'px';
@@ -259,6 +274,14 @@ function dotRing(p, x, y) { p.moveTo(x + 0.12, y); p.arc(x, y, 0.12, 0, TAU); }
 function dotRingL(p, x, y) { p.moveTo(x + 0.15, y); p.arc(x, y, 0.15, 0, TAU); }
 function dotPool(p, x, y) { p.moveTo(x + 0.12, y); p.arc(x, y, 0.12, 0, TAU); }
 function dotTick(p, x, y, tx, ty) { const m = Math.hypot(tx, ty) || 1, ux = tx / m, uy = ty / m; p.moveTo(x - uy * 0.2, y + ux * 0.2); p.lineTo(x + uy * 0.2, y - ux * 0.2); }
+/* the head of a paper arrow: a broad point cut from the same strip */
+function headStrip(p, x, y, ux, uy) {
+  const px = -uy, py = ux;
+  p.moveTo(x + ux * 0.47, y + uy * 0.47);
+  p.lineTo(x - ux * 0.12 + px * 0.38, y - uy * 0.12 + py * 0.38);
+  p.lineTo(x - ux * 0.12 - px * 0.38, y - uy * 0.12 - py * 0.38);
+  p.closePath();
+}
 /* a drafted arrowhead: sharp tip, swept-back barbs, notched base */
 function headDraft(p, x, y, ux, uy) {
   p.moveTo(x + ux * 0.47, y + uy * 0.47);
@@ -377,6 +400,52 @@ function picOutline(shape, w, h, mask) {
   return loops;
 }
 
+/* ---------- the picture under the page ----------
+   A drawing printed on the sheet, under the strips: glimpsed through the gaps, uncovered as the arrows leave, and
+   coloured in when the last one goes. */
+function buildArt() {
+  const key = L.art, info = key && SHAPE_INFO[key];
+  if (!info || !SHAPES[key]) return null;
+  const a = info.a || 1, m = Math.max(1, Math.min(L.w, L.h) * 0.07);
+  let pw = Math.floor(Math.min(L.w - 2 * m, (L.h - 2 * m) / a)), ph = Math.round(pw * a);
+  if (pw < 3 || ph < 3) return null;
+  const ox = (L.w - pw) / 2, oy = (L.h - ph) / 2, loops = picOutline(key, pw, ph, new Uint8Array(pw * ph));
+  if (!loops.length) return null;
+  const p = new Path2D();
+  for (const P of loops) {
+    const n = P.length, mid = (i, j) => [ox + (P[i][0] + P[j][0]) / 2, oy + (P[i][1] + P[j][1]) / 2];
+    let q = mid(n - 1, 0);
+    p.moveTo(q[0], q[1]);
+    for (let i = 0; i < n; i++) { q = mid(i, (i + 1) % n); p.quadraticCurveTo(ox + P[i][0], oy + P[i][1], q[0], q[1]); }
+    p.closePath();
+  }
+  const rays = new Path2D(), cx = L.w / 2, cy = L.h / 2, R = Math.hypot(L.w, L.h), k = 32;
+  for (let j = 0; j < k; j += 2) {
+    const a0 = (j / k) * TAU, a1 = ((j + 1) / k) * TAU;
+    rays.moveTo(cx, cy); rays.lineTo(cx + R * Math.cos(a0), cy + R * Math.sin(a0)); rays.lineTo(cx + R * Math.cos(a1), cy + R * Math.sin(a1)); rays.closePath();
+  }
+  // the picture takes one of the strip colours, never the darkest or palest (those read as a heavy ring or vanish)
+  const lum = q => 0.3 * q[0] + 0.59 * q[1] + 0.11 * q[2], bl = lum(theme.boardC);
+  const pool = theme.stripC.filter(q => Math.abs(lum(q) - bl) > 50 && lum(q) > 60 && lum(q) < 215);
+  const use = pool.length ? pool : theme.stripC;
+  const acc = use[(current | 0) % use.length] || theme.inkC;
+  return { p, rays, acc, cx: ox + pw / 2, cy: oy + ph / 2, name: info.pic ? info.pic.name : '' };
+}
+function drawArt(c, now) {
+  if (L.artP === null && L.artAt !== -2) { L.artP = buildArt() || false; L.artAt = -2; }
+  const A = L.artP;
+  if (!A) return;
+  const t = winAt >= 0 ? clamp((now - winAt) / 900, 0, 1) : 0, e = 1 - Math.pow(1 - t, 3);
+  c.save();
+  for (const p of L.plate.paths) c.clip(p, L.plate.rule);
+  c.fillStyle = rgb(blend(theme.boardC, A.acc, theme.dark ? 0.08 : 0.05)); c.fill(A.rays);
+  if (e > 0) { const sc = 1 + 0.05 * Math.sin(Math.PI * e); c.translate(A.cx, A.cy); c.scale(sc, sc); c.translate(-A.cx, -A.cy); }
+  c.fillStyle = rgb(blend(blend(theme.boardC, A.acc, theme.dark ? 0.3 : 0.2), A.acc, e));
+  c.fill(A.p, 'evenodd');
+  c.strokeStyle = rgb(blend(theme.boardC, A.acc, 0.6 + 0.4 * e)); c.lineWidth = Math.min(0.14, 1.8 / Math.max(1, cam.s)); c.lineJoin = 'round'; c.stroke(A.p);
+  c.restore();
+}
+
 /* The sign plate behind the grid, as a true outline rather than a staircase of cells. */
 function plateFor(shape, w, h, mask) {
   const paths = [], b = { x0: -0.4, y0: -0.4, x1: w + 0.4, y1: h + 0.4 };
@@ -461,6 +530,12 @@ function measure() {
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   const top = $('top').getBoundingClientRect().bottom + 12, bot = $('bottom').getBoundingClientRect().top - 12;
   view = { x0: 18, x1: Math.max(120, W - 18), y0: top, y1: Math.max(top + 120, bot) };
+  // pages are made the shape of this screen, measured once and kept, so a page is always the same page on this device
+  if (!globalThis.PAGE_ASPECT && typeof save === 'object' && save) {
+    const vw = view.x1 - view.x0, vh = view.y1 - view.y0, asp = clamp(Math.round(((vh - 8) / Math.max(1, vw - 8)) * 10) / 10, 1.3, 1.9);
+    if (!(save.aspect >= 1.3 && save.aspect <= 1.9) && vh > 300 && vw > 200) save.aspect = asp;
+    globalThis.PAGE_ASPECT = save.aspect || 1.6;
+  }
 }
 function fitTarget() {
   const b = L.plate, bw = b.x1 - b.x0, bh = b.y1 - b.y0, vw = view.x1 - view.x0, vh = view.y1 - view.y0;
@@ -532,7 +607,7 @@ function openLevel(kind, num, run) {
   boards.set(bkey, B);
   const G = unpackBoard(B), now = performance.now();
   L_board = B;
-  L = { w: G.w, h: G.h, shape: G.shape, style: G.style, mask: G.mask, order: G.order, bridge: G.bridge, mir: G.mir, over: new Uint8Array(G.w * G.h), bridges: [],
+  L = { art: spec && spec.art, w: G.w, h: G.h, shape: G.shape, style: G.style, mask: G.mask, order: G.order, bridge: G.bridge, mir: G.mir, over: new Uint8Array(G.w * G.h), bridges: [],
         mirrors: [], mirAt: new Map(), plate: plateFor(G.shape, G.w, G.h, G.mask),
         kind: G.kind || 'clear', target: G.kind === 'rescue' ? G.target : -1, par: G.par || 0, plan: G.plan || null, swing: G.swing || null, taps: 0, undo: false,
         rule: kind === 'level' ? chapterInfo(Math.floor((num - 1) / 10)).rule : '', grand: kind === 'level' && !!(spec && spec.grand) };
@@ -553,9 +628,11 @@ function openLevel(kind, num, run) {
     const hd = a.cells[a.cells.length - 1], hx = hd % G.w, hy = Math.floor(hd / G.w);
     return makeArrow(a, i, G.w, calm ? -1e9 : now + 40 + lead + ((hx + hy) / (G.w + G.h)) * 380, G.bridge);
   });
+  colourArrows(arrows, G.w, num | 0);
   gates = G.gates.map(g => ({ cell: g.cell, key: g.key, sym: g.sym, x: (g.cell % G.w) + 0.5, y: Math.floor(g.cell / G.w) + 0.5, open: false, openAt: -1e9, hitAt: -1e9 }));
   gates.forEach((g, gi) => { arrows[g.key].keyFor = gi; arrows[g.key].sym = g.sym; });
   occ = makeOcc(L.w, L.h, arrows, gates, L.bridge);
+  L.artP = null; L.artAt = -1;
   popAt = new Float64Array(L.w * L.h).fill(-1e9);
   hist = []; L.undo = !!L.swing || arrows.some(A => A.timer > 0);
   const lives = L.rule === 'onelife' && save.hearts ? 1 : 3;                 // Thin Ice: one mistake starts the page again
@@ -601,6 +678,7 @@ function openLevel(kind, num, run) {
       showToast('Loose ends. Find an arrow that can move, then hold it to pull the thread.', 5600);
     }
     else if (L.style === 'spiral') toastOnce('spiral', 'Spirals unwind from the outside in.');
+    else if (L.art && !save.seen.t_art) toastOnce('art', 'There is a picture under every page. Clear the arrows to uncover it and stamp it into your sketchbook.');
     else if (SHAPE_INFO[L.shape].pic && !save.pics[L.shape]) toastOnce('pic', 'A picture page. Clear it to stamp it into your sketchbook.');
   }
 }
@@ -901,6 +979,13 @@ function finish() {
   const stars = S3 && S3.big ? (miss <= Math.max(2, count * 0.012) ? 3 : miss <= count * 0.04 ? 2 : 1) : resc ? (extra <= 0 ? 3 : extra <= 2 ? 2 : 1) : clamp(3 - miss, 1, 3);
   const freed = !resc ? '' : (G0.taps === G0.par ? 'Freed in ' + G0.par + ' moves, the fewest it can be done in.' : 'Freed in ' + G0.taps + ' moves. It can be done in ' + G0.par + '.') + (miss ? (miss === 1 ? ' One mistake.' : ' ' + miss + ' mistakes.') : '');
   syncUndo();
+  if (resc && mode !== 'solid' && !calm) {                  // the rest of the page peels away, so the picture under it is seen whole
+    const t0 = performance.now() + 200, G = arrows[L.target], gx = G ? G.pts[0].x : L.w / 2, gy = G ? G.pts[0].y : L.h / 2;
+    const rest = arrows.filter(A => A.state === 'idle');
+    const dist = A => Math.hypot(A.pts[A.mid].x - gx, A.pts[A.mid].y - gy);
+    rest.sort((a, b) => dist(a) - dist(b)).forEach((A, i) => { A.peelAt = t0 + Math.min(700, i * (700 / Math.max(1, rest.length))); });
+    kick(1600);
+  } else if (resc && mode !== 'solid') arrows.forEach(A => { if (A.state === 'idle') A.state = 'gone'; });
   let kicker, noteText, nextText, stampKey = '';
   if (pull) { clearTimeout(pull.t); pull = null; }
   if (mode === 'daily') {
@@ -942,17 +1027,17 @@ function finish() {
     noteText = freed || (miss === 0 ? 'Not one mistake.' : miss === 1 ? 'One mistake on the way.' : miss + ' mistakes on the way.');
     if (n % 10 === 0) noteText = 'Chapter finished. Next: ' + chapterInfo(n / 10).name + '.';
     nextText = 'Next level';
-    const pic = SHAPE_INFO[L.shape].pic;
+    const pic = (L.art && SHAPE_INFO[L.art] && SHAPE_INFO[L.art].pic) || SHAPE_INFO[L.shape].pic;
     if (pic) {
       stampKey = pic.key;
-      if (!save.pics[pic.key]) { save.pics[pic.key] = n; noteText = 'Stamped into your sketchbook: ' + pic.name + '.' + (n % 10 === 0 ? ' Next chapter: ' + chapterInfo(n / 10).name + '.' : ''); }
+      if (!save.pics[pic.key]) { save.pics[pic.key] = n; noteText = 'Uncovered and stamped into your sketchbook: ' + pic.name + '.' + (n % 10 === 0 ? ' Next chapter: ' + chapterInfo(n / 10).name + '.' : ''); }
     }
   }
   const gain = recordWin({ miss, count: resc ? G0.taps : count, ms, longest, solid: mode === 'solid', dense: mode === 'solid' && S3.dense, key: mode === 'solid' ? (blockNo ? 'B' + blockNo : '') : mode === 'daily' ? '' : 'L' + current });
   if (gain.best) noteText += ' A new best time.';
   if (gain.rankUp) {                                   // a new rank brings its pen, and the next page is drawn with it
     const np = PENS[Math.min(PENS.length - 1, rankOf(starsAll()).i)];
-    noteText += ' New rank: ' + gain.rankUp + ', with a new pen: the ' + np.name.toLowerCase() + '.';
+    noteText += ' New rank: ' + gain.rankUp + ', and a new paper for the arrows: ' + np.name.toLowerCase() + '.';
     save.pen = np.id; usePen(np.id); persist();
   }
   persist();
@@ -985,7 +1070,7 @@ function finish() {
       if (my !== epoch) return;
       wp.hidden = false; stampInto(wp, stampKey, true, theme.inkC); wp.classList.add('on'); thud(); buzz(18);
     }, calm ? 0 : 560 + stars * 230);
-  }, calm ? 250 : fin || 1050);
+  }, calm ? 250 : fin || (mode !== 'solid' && L.artP && !endless() ? 1750 : 1050));      // a page first shows off the picture it uncovered
 }
 
 /* ---------- a run of quick, clean moves is counted out at the top of the page; every fifth gets a swash ---------- */
@@ -1006,7 +1091,7 @@ function streakFx(n) {
 /* ---------- the pen case, under Stamps: every rank's pen, the one in use marked ---------- */
 function buildPens(box) {
   const sec = el('section', 'book pens'), head = el('div', 'book-h'), grid = el('div', 'pen-grid'), open = pensOpen();
-  head.appendChild(el('h2', '', 'Pens')); head.appendChild(el('p', 'book-n', open + ' of ' + PENS.length));
+  head.appendChild(el('h2', '', 'Papers')); head.appendChild(el('p', 'book-n', open + ' of ' + PENS.length));
   sec.appendChild(head);
   PENS.forEach((pd, i) => {
     const on = i < open, cur = save.pen === pd.id || (!save.pen && i === 0), b = el('button', 'pen' + (on ? '' : ' shut') + (cur ? ' cur' : ''));
@@ -1040,6 +1125,7 @@ function penPic(cv, id, on) {
   const far = performance.now() + 1e7, cell = (x, y) => y * gw + x;
   const mk = (cells, dir) => makeArrow({ cells: cells.map(q => cell(q[0], q[1])), dir, two: false, dir2: -1, timer: 0 }, 0, gw, -1e9, null);
   const list = [mk([[0, 1], [0, 0], [1, 0], [2, 0], [3, 0]], 0), mk([[2, 1], [3, 1], [4, 1]], 0)];
+  list[0].ci = 1; list[1].ci = 0;
   c.setTransform(d * S, 0, 0, d * S, d * (w - gw * S) / 2, d * (h - gh * S) / 2);
   c.lineCap = 'round'; c.lineJoin = 'round';
   const v = { S, X: 0, Y: 0, dpr: d };
@@ -1162,6 +1248,29 @@ function drawBadges(c, v, A, x, y, now) {
 }
 
 /* Work out how an arrow looks this frame (path, colour, effects). Returns null if it is not drawn. */
+/* Each arrow gets a colour of card from the page's set, never the same as an arrow it touches, and the colours used
+   about equally often. */
+function colourArrows(list, w, seed) {
+  const at = new Map(), P = theme.stripC.length;
+  list.forEach((A, i) => { A.ci = -1; for (const c of A.cells) at.set(c, i); });
+  const nb = list.map(() => new Set());
+  list.forEach((A, i) => {
+    for (const c of A.cells) {
+      const x = c % w;
+      for (const d of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) { const j = d >= 0 ? at.get(d) : undefined; if (j !== undefined && j !== i) nb[i].add(j); }
+    }
+  });
+  const used = new Array(P).fill(0), order = list.map((A, i) => i).sort((a, b) => nb[b].size - nb[a].size || a - b);
+  for (const i of order) {
+    const bad = new Set();
+    for (const j of nb[i]) if (list[j].ci >= 0) bad.add(list[j].ci);
+    let best = -1;
+    for (let q = 0; q < P; q++) { const k = (q + seed) % P; if (!bad.has(k) && (best < 0 || used[k] < used[best])) best = k; }
+    if (best < 0) best = (i + seed) % P;
+    list[i].ci = best; used[best]++;
+  }
+}
+const stripOf = A => theme.stripC[((A.ci | 0) % theme.stripC.length + theme.stripC.length) % theme.stripC.length];
 /* a five-pointed star, for the tail of the gold arrow */
 function starInto(p, x, y, r) {
   for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + (j * Math.PI) / 5, q = j & 1 ? r * 0.45 : r; p[j ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); }
@@ -1170,11 +1279,13 @@ function starInto(p, x, y, r) {
 function look(A, idx, now) {
   if (A.state === 'gone') return null;
   const k = A.k, gold = !!A.gold || (!!L && !S3 && L.kind === 'rescue' && idx === L.target);
-  let off = 0, grow = 1, lw = lwNow, col = gold ? goldC() : theme.inkC, glow = 0, stopped = 0;
+  let off = 0, grow = 1, lw = lwNow, col = gold ? goldC() : stripOf(A), glow = 0, stopped = 0;
+  let peel = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
     if (e < 0) return null;
     if (e < INTRO) { const q = e / INTRO; grow = 1 - Math.pow(1 - q, 3); }
+    if (A.peelAt > 0 && now > A.peelAt) { peel = (now - A.peelAt) / 460; if (peel >= 1) { A.state = 'gone'; return null; } }
   } else if (A.state === 'out') {
     const p = (now - A.t) / A.T;
     if (p >= 1) { A.state = 'gone'; return null; }
@@ -1229,10 +1340,12 @@ function look(A, idx, now) {
     bx = bp.x; by = bp.y;
   }
   const fx = A.fx || (A.fx = {});
-  fx.stem = stem; fx.heads = heads; fx.dot = dot; fx.hi = hi; fx.col = rgb(col); fx.lw = lw; fx.glow = glow; fx.bx = bx; fx.by = by; fx.badge = grow === 1; fx.gold = gold; fx.len = len; fx.two = A.two; fx.star = gold && !A.two; fx.Q = Qv;
+  fx.peel = peel;
+  fx.stem = stem; fx.heads = heads; fx.dot = dot; fx.hi = hi; fx.col = rgb(col); fx.lw = lw; fx.glow = glow; fx.bx = bx; fx.by = by; fx.badge = grow === 1; fx.gold = gold; fx.len = len; fx.two = A.two; fx.star = gold && !A.two; fx.Q = Qv; fx.lift = A.state === 'out' ? Math.min(1, off * 0.8) : 0;
   return fx;
 }
 function paint(c, v, A, fx, now) {
+  if (PEN.finish) return paintStrip(c, v, A, fx, now);
   if (fx.glow > 0) {                                   // a hint is a stroke of highlighter under the ink
     c.globalAlpha = 0.55 + 0.35 * fx.glow; c.strokeStyle = HI_CSS; c.lineWidth = 0.58; c.stroke(fx.hi || fx.stem); c.globalAlpha = 1;
   }
@@ -1256,6 +1369,67 @@ function paint(c, v, A, fx, now) {
   if (fx.dot) { if (pn.ring && !fx.star) { c.lineWidth = lw * pn.ring; c.stroke(fx.dot); } else c.fill(fx.dot); }
   if (pn.cap) { c.lineCap = 'round'; c.lineJoin = 'round'; }
   if (fx.badge) drawBadges(c, v, A, fx.bx, fx.by, now);
+}
+/* An arrow as a strip of card cut to a point: its shadow on the page (further off while it is lifted and moving),
+   the strip, the paper's finish, and a fold of light down its middle. */
+function paintStrip(c, v, A, fx, now) {
+  const sw = STRIP_W * (0.88 + 0.12 * (fx.lw / lwNow)), tail = !fx.two && fx.Q ? fx.Q[0] : null, lift = fx.lift || 0;
+  if (fx.glow > 0) { c.globalAlpha = 0.55 + 0.4 * fx.glow; c.strokeStyle = HI_CSS; c.lineWidth = sw + 0.36; c.lineCap = 'round'; c.stroke(fx.hi || fx.stem); c.globalAlpha = 1; }
+  c.lineCap = 'butt'; c.lineJoin = 'round';
+  c.save(); c.translate(0.03 + 0.1 * lift, 0.05 + 0.18 * lift); c.globalAlpha = 1 - 0.4 * lift;
+  c.fillStyle = c.strokeStyle = theme.shadow; stripShape(c, fx, sw, tail); c.restore();
+  c.fillStyle = c.strokeStyle = fx.col; stripShape(c, fx, sw, tail);
+  paperFinish(c, fx, sw, tail);
+  c.strokeStyle = 'rgba(255,255,255,' + (theme.dark ? 0.2 : 0.3) + ')'; c.lineWidth = 0.04; c.lineCap = 'round'; c.stroke(fx.stem);
+  if (fx.dot) { c.fillStyle = 'rgba(255,255,255,0.94)'; c.fill(fx.dot); }
+  c.lineCap = 'round';
+  if (fx.badge) drawBadges(c, v, A, fx.bx, fx.by, now);
+}
+function stripShape(c, fx, sw, tail) {
+  c.lineWidth = sw; c.stroke(fx.stem); c.fill(fx.heads);
+  if (tail) { c.beginPath(); c.arc(tail.x, tail.y, sw / 2, 0, TAU); c.fill(); }
+}
+/* the paper finishes, as small tiles laid over the strip */
+const FINISH = {};
+function finishTile(kind) {
+  if (FINISH[kind] !== undefined) return FINISH[kind];
+  const n = 64, cv = document.createElement('canvas'), x = cv.getContext('2d');
+  cv.width = cv.height = n;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  if (kind === 'kraft') { for (let i = 0; i < 260; i++) { x.fillStyle = rnd() < 0.6 ? 'rgba(60,35,10,' + (0.12 + rnd() * 0.18) + ')' : 'rgba(255,240,210,' + (0.15 + rnd() * 0.2) + ')'; x.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 3, 0.8 + rnd()); } }
+  else if (kind === 'linen') { x.strokeStyle = 'rgba(255,255,255,0.22)'; x.lineWidth = 1; for (let i = 0; i < n; i += 4) { x.beginPath(); x.moveTo(i + 0.5, 0); x.lineTo(i + 0.5, n); x.moveTo(0, i + 2.5); x.lineTo(n, i + 2.5); x.stroke(); } x.strokeStyle = 'rgba(0,0,0,0.08)'; for (let i = 2; i < n; i += 4) { x.beginPath(); x.moveTo(i + 0.5, 0); x.lineTo(i + 0.5, n); x.stroke(); } }
+  else if (kind === 'washi') { x.fillStyle = 'rgba(255,255,255,0.42)'; for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) { const cx2 = xx * 16 + (yy % 2 ? 8 : 0) + 4, cy2 = yy * 16 + 6; x.beginPath(); x.arc(cx2 % n, cy2, 2.6, 0, TAU); x.fill(); } }
+  else if (kind === 'graph') { x.strokeStyle = 'rgba(255,255,255,0.32)'; x.lineWidth = 1; for (let i = 0; i <= n; i += 8) { x.beginPath(); x.moveTo(i + 0.5, 0); x.lineTo(i + 0.5, n); x.moveTo(0, i + 0.5); x.lineTo(n, i + 0.5); x.stroke(); } }
+  else if (kind === 'marble') { x.lineWidth = 1.6; for (let k = 0; k < 5; k++) { x.strokeStyle = k % 2 ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.13)'; x.beginPath(); for (let i = 0; i <= n; i += 2) { const yy = (k * 13 + 6 + 5 * Math.sin((i / n) * TAU * 2 + k) + 3 * Math.sin((i / n) * TAU * 5 + k * 2)) % n; i ? x.lineTo(i, yy) : x.moveTo(i, yy); } x.stroke(); } }
+  else { FINISH[kind] = null; return null; }
+  let pat = null;
+  try { pat = ctx.createPattern(cv, 'repeat'); if (pat && pat.setTransform && typeof DOMMatrix === 'function') pat.setTransform(new DOMMatrix().scale(1 / 48)); else pat = null; } catch (e) { pat = null; }
+  FINISH[kind] = pat;
+  return pat;
+}
+let sheenG = null, sheenFor = '';
+function paperFinish(c, fx, sw, tail) {
+  const k = PEN.finish;
+  if (k === 'plain') return;
+  if (k === 'origami') {                                // a fold: the far half of the strip a shade darker
+    c.save(); c.translate(sw * 0.25, sw * 0.25); c.strokeStyle = 'rgba(0,0,0,0.13)'; c.lineWidth = sw * 0.5; c.lineCap = 'butt'; c.stroke(fx.stem); c.restore();
+    return;
+  }
+  if (k === 'gold') {                                   // bands of light across the whole page, as on beaten metal
+    const key2 = (L ? L.w + 'x' + L.h : '') + theme.ink;
+    if (!sheenG || sheenFor !== key2) {
+      const W2 = L ? L.w : 8, H2 = L ? L.h : 8;
+      sheenG = c.createLinearGradient(0, 0, W2, H2); sheenFor = key2;
+      for (let i = 0; i <= 12; i++) sheenG.addColorStop(i / 12, i % 2 ? 'rgba(255,236,170,0.55)' : 'rgba(255,255,255,0)');
+    }
+    c.save(); c.strokeStyle = c.fillStyle = sheenG; stripShape(c, fx, sw, tail);
+    c.strokeStyle = 'rgba(214,170,60,0.9)'; c.lineWidth = 0.045; c.stroke(fx.heads); c.restore();
+    return;
+  }
+  const pat = finishTile(k);
+  if (!pat) return;
+  c.save(); c.strokeStyle = c.fillStyle = pat; stripShape(c, fx, sw, tail); c.restore();
 }
 /* how wide the pen's line can get, so a crossing cuts a wide enough gap under it */
 const penSpan = lw => lw * PEN.w * (PEN.nib ? Math.max(PEN.nib[0], PEN.nib[1]) : 1);
@@ -1304,7 +1478,7 @@ function crossOver(c, v, b, list, now) {
   if (!list.length) return;
   c.save(); c.beginPath(); c.rect(b.x - 0.5, b.y - 0.5, 1, 1); c.clip();
   c.strokeStyle = rgb(theme.boardC);
-  for (const A of list) { c.lineWidth = penSpan(A.fx.lw) + 0.32; c.stroke(A.fx.stem); }
+  if (!PEN.finish) for (const A of list) { c.lineWidth = penSpan(A.fx.lw) + 0.32; c.stroke(A.fx.stem); }
   for (const A of list) paint(c, v, A, A.fx, now);
   c.restore();
 }
@@ -1334,6 +1508,14 @@ function drawGate(c, g, now) {
 function drawMirror(c, m, now) {
   if (m.swing) return drawSwing(c, m, now);
   const e = now - m.hitAt, f = e >= 0 && e < 320 ? Math.sin((Math.PI * e) / 320) : 0;
+  if (PEN.finish) {                                    // a small mirror tile set into the sheet: a bright bar in a dark square
+    const s = m.kind === 1 ? -1 : 1, r = 0.4 * (1 + 0.08 * f), q = 0.27;
+    c.fillStyle = theme.shadow; rrect(c, m.x - r + 0.03, m.y - r + 0.06, 2 * r, 2 * r, 0.12); c.fill();
+    c.fillStyle = rgb(blend(theme.inkC, theme.boardC, theme.dark ? 0.55 : 0.12)); rrect(c, m.x - r, m.y - r, 2 * r, 2 * r, 0.12); c.fill();
+    c.strokeStyle = rgb(blend(theme.boardC, HI, 0.15 + 0.6 * f)); c.lineWidth = 0.13; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(m.x - q, m.y - s * q); c.lineTo(m.x + q, m.y + s * q); c.stroke();
+    return;
+  }
   const s = m.kind === 1 ? -1 : 1, r = 0.3 * (1 + 0.2 * f), o = 0.058;       // '/' rises to the right, '\' falls
   c.strokeStyle = rgb(blend(theme.softC, theme.inkC, 0.5 + 0.5 * f)); c.lineWidth = 0.062 * (1 + 0.45 * f);
   c.beginPath();
@@ -1364,6 +1546,14 @@ function drawSwing(c, m, now) {
 }
 /* The puzzle sits on a slightly lighter area of the page, ruled off with one fine pen line. */
 function drawFrame(c, plate, S) {
+  if (PEN.finish) {                                    // a sheet of card lying on the page
+    c.save(); c.translate(0.08, 0.16); c.fillStyle = theme.shadow; c.globalAlpha = 0.55;
+    for (const p of plate.paths) c.fill(p, plate.rule);
+    c.restore();
+    c.fillStyle = rgb(theme.boardC);
+    for (const p of plate.paths) c.fill(p, plate.rule);
+    return;
+  }
   const t = Math.max(1.3 / S, 0.04), wide = 0.9;
   c.strokeStyle = rgb(theme.frameC); c.lineWidth = wide;
   for (const p of plate.paths) c.stroke(p);
@@ -1393,8 +1583,9 @@ function draw(now) {
   ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * X, dpr * Y);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   drawFrame(ctx, L.plate, S);
-
+  if (PEN.finish) drawArt(ctx, now);
   // the dot grid of the page; a dot pops as an arrow's tail passes over it
+  if (!PEN.finish) {
   const r0 = Math.max(1.4 / S, 0.055), wp = winAt >= 0 && !calm ? (now - winAt) / 900 : -1, rip = wp >= 0 && wp < 1.5;
   const cx = L.w / 2, cy = L.h / 2, far = Math.hypot(cx, cy);
   ctx.fillStyle = rgb(theme.dotC);
@@ -1416,12 +1607,13 @@ function draw(now) {
     ctx.fillStyle = rgb(blend(theme.dotC, theme.inkC, amp));
     ctx.beginPath(); ctx.arc(x, y, r0 * (1 + 1.9 * amp), 0, TAU); ctx.fill();
   }
+  }
   for (const g of gates) drawGate(ctx, g, now);
   for (const m of L.mirrors) drawMirror(ctx, m, now);
 
   // a faint trace lingers for a moment where an arrow has just been lifted off the page
   ctx.strokeStyle = rgb(theme.inkC); ctx.lineWidth = lwNow;
-  for (const A of arrows) {
+  if (!PEN.finish) for (const A of arrows) {
     if ((A.state !== 'out' && A.state !== 'gone') || !A.t) continue;
     const e = now - A.t;
     if (e < 0 || e >= 620) continue;
@@ -1438,7 +1630,12 @@ function draw(now) {
     if (pass ? A.state === 'idle' || A.state === 'gone' : A.state !== 'idle' || !seen(A)) continue;
     const fx = look(A, i, now);
     if (!fx) continue;
-    A.shown = frameNo; paint(ctx, VS, A, fx, now);
+    A.shown = frameNo;
+    if (fx.peel > 0) {                                     // peeled off the sheet: lifts, drifts up and fades
+      const q = fx.peel, e2 = q * q;
+      ctx.save(); ctx.globalAlpha = 1 - e2; ctx.translate(fx.bx, fx.by - 0.7 * e2); ctx.rotate((A.i % 2 ? 1 : -1) * 0.12 * e2); ctx.scale(1 + 0.08 * q, 1 + 0.08 * q); ctx.translate(-fx.bx, -fx.by);
+      fx.lift = Math.min(1, q * 2.2); paint(ctx, VS, A, fx, now); ctx.restore();
+    } else paint(ctx, VS, A, fx, now);
     if (pass && A.overs && A.overs.size) moving.push(A);
   }
   for (const b of L.bridges) {
@@ -1678,7 +1875,8 @@ function drawIntroArt(key) {
   const c = cv.getContext('2d'), gw = 7, gh = 3, S = Math.min(r.width / (gw + 0.6), r.height / (gh + 0.6));
   const v = { S, X: (r.width - gw * S) / 2, Y: (r.height - gh * S) / 2, dpr: d };
   const cell = (x, y) => y * gw + x, far = performance.now() + 1e7;
-  const mk = (cells, dir, extra) => { const A = makeArrow(Object.assign({ cells: cells.map(q => cell(q[0], q[1])), dir, two: false, dir2: -1, timer: 0 }, extra || {}), 0, gw, -1e9, null); if (extra && extra.gold) A.gold = true; return A; };
+  let made = 0;
+  const mk = (cells, dir, extra) => { const A = makeArrow(Object.assign({ cells: cells.map(q => cell(q[0], q[1])), dir, two: false, dir2: -1, timer: 0 }, extra || {}), 0, gw, -1e9, null); if (extra && extra.gold) A.gold = true; A.ci = (made++ * 2 + 1) % 6; return A; };
   let list = [], g = null, deck = null, slash = null;
   if (key === 'cross') {
     list = [mk([[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]], 0), mk([[3, 2], [3, 1], [3, 0]], 3)];
@@ -1706,9 +1904,11 @@ function drawIntroArt(key) {
   c.setTransform(d * S, 0, 0, d * S, d * v.X, d * v.Y);
   c.lineCap = 'round'; c.lineJoin = 'round';
   cv.style.background = rgb(theme.boardC);
-  c.fillStyle = rgb(theme.dotC); c.beginPath();
-  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { c.moveTo(x + 0.56, y + 0.5); c.arc(x + 0.5, y + 0.5, 0.055, 0, TAU); }
-  c.fill();
+  if (!PEN.finish) {
+    c.fillStyle = rgb(theme.dotC); c.beginPath();
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { c.moveTo(x + 0.56, y + 0.5); c.arc(x + 0.5, y + 0.5, 0.055, 0, TAU); }
+    c.fill();
+  }
   if (g) drawGate(c, g, 0);
   if (slash) {                                               // the way out, dotted: along to the slash, then up and off
     c.strokeStyle = rgb(theme.softC); c.lineWidth = 0.06; c.setLineDash([0.02, 0.2]);
@@ -2175,6 +2375,7 @@ function start(data) {
   usePen(save.pen);
   $('optSound').checked = !!save.sound; $('optBuzz').checked = !!save.buzz; $('optHearts').checked = !!save.hearts;
   const redrawn = save.redrawn; delete save.redrawn;
+  measure();                                             // the page shape is known before the first page is made
   if (save.last === 'solid') openLevel('solid', save.block, null); else openLevel('level', save.level, save.run);
   if (location.hash.indexOf('nocover') < 0) showCover();
   if (redrawn) laterToast = 'Every page and block has been redrawn with longer arrows. Your stars are kept; anything half done starts again.';
@@ -2195,7 +2396,13 @@ function start(data) {
   }
   if (!save.seen.s2News) {                               // stages 2 to 4: chapters with ideas of their own, Rush and Zen, pens
     save.seen.s2News = 1; persist();
-    if ((save.best | 0) > 4) laterToast = 'New: Rush and Zen on the cover, eight new chapters, and a pen for every rank. Pick pens under Stamps in the contents.';
+    if ((save.best | 0) > 4) laterToast = 'New: Rush and Zen on the cover, eight new chapters, and a paper for every rank. Pick papers under Stamps in the contents.';
+    if (laterToast && !save.news && !introQueue.length && $('introSheet').hidden && $('cover').hidden) { showToast(laterToast, 8000); laterToast = ''; }
+  }
+  if (!save.seen.s3News) {                               // the pages were remade in paper
+    save.seen.s3News = 1; if ((save.best | 0) > 4) save.seen.t_art = 1; persist();
+    if ((save.best | 0) > 4) laterToast = 'The pages are remade: coloured paper strips, sheets the size of your screen, and a picture hidden under every page.' + (save.redo ? ' A page you had half done starts again.' : '');
+    delete save.redo;
     if (laterToast && !save.news && !introQueue.length && $('introSheet').hidden && $('cover').hidden) { showToast(laterToast, 8000); laterToast = ''; }
   }
   if (save.news) {

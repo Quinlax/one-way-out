@@ -313,7 +313,9 @@ function drawGL3(now) {
 
   // The part of a leaving arrow that is past the edge is drawn over the top. It carries straight on and dissolves:
   // out into the page if it left by an outline edge, almost at once if it would otherwise cross a side that is in view.
-  const c = ctx, ink = theme.inkC, rgba = al => 'rgba(' + ink[0] + ',' + ink[1] + ',' + ink[2] + ',' + clamp(al, 0, 1).toFixed(3) + ')';
+  const c = ctx;
+  let ink = theme.inkC;
+  const rgba = al => 'rgba(' + ink[0] + ',' + ink[1] + ',' + ink[2] + ',' + clamp(al, 0, 1).toFixed(3) + ')';
   let any = false;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (T.air) c.clearRect(0, 0, W, H);
@@ -326,6 +328,7 @@ function drawGL3(now) {
   for (const g of list) {
     const fr = g.geo.flyB && g.geo.runs.find(r => r.fly);
     if (!fr) continue;
+    ink = PEN.finish && g.colA ? g.colA : theme.inkC;        // a strip keeps its own colour in the air
     const fb = g.geo.flyB, d = AX3[fb.d], n = AX3[fb.n], E = fb.E, wv = [0, 0, 0];
     if (m3vec(R, n)[2] < -0.15) continue;
     wv[3 - (fb.d >> 1) - (fb.n >> 1)] = 1;
@@ -341,13 +344,14 @@ function drawGL3(now) {
       const P0 = at(headT), hk = T.hk * headK3(g.A.wk), hb = headB3(g.A.wk);
       c.fillStyle = rgba(g.alpha * (1 - headT / reach));
       c.beginPath();
-      [[0.47, 0], [-0.07, 0.21 * hb], [0.06, 0], [-0.07, -0.21 * hb]].forEach(([fa, sb], k) => {
-        const q = proj3(R, [P0[0] + (d[0] * fa + wv[0] * sb) * hk, P0[1] + (d[1] * fa + wv[1] * sb) * hk, P0[2] + (d[2] * fa + wv[2] * sb) * hk]);
+      const sf = clamp(g.lw / 0.5, 0.72, 1), shape = PEN.finish ? [[0.47 * sf, 0], [-0.12 * sf, 0.38 * sf], [-0.12 * sf, -0.38 * sf]] : [[0.47 * hk, 0], [-0.07 * hk, 0.21 * hb * hk], [0.06 * hk, 0], [-0.07 * hk, -0.21 * hb * hk]];
+      shape.forEach(([fa, sb], k) => {
+        const q = proj3(R, [P0[0] + d[0] * fa + wv[0] * sb, P0[1] + d[1] * fa + wv[1] * sb, P0[2] + d[2] * fa + wv[2] * sb]);
         c[k ? 'lineTo' : 'moveTo'](q[0] + T.ox, q[1] + T.oy);
       });
       c.closePath(); c.fill();
     }
-    if (g.geo.dot.fly) { c.fillStyle = rgba(g.alpha * (1 - t0 / reach)); c.beginPath(); c.arc(q0[0] + T.ox, q0[1] + T.oy, 0.105 * T.hk * g.A.wk * T.s * T.zoom * q0[2], 0, TAU); c.fill(); }
+    if (g.geo.dot.fly) { c.fillStyle = rgba(g.alpha * (1 - t0 / reach)); c.beginPath(); c.arc(q0[0] + T.ox, q0[1] + T.oy, (PEN.finish ? g.lw / 2 : 0.105 * T.hk * g.A.wk) * T.s * T.zoom * q0[2], 0, TAU); c.fill(); }
     any = true;
   }
   c.globalAlpha = 1;

@@ -25,9 +25,14 @@ function goalsInit() {
   if (!save.times || typeof save.times !== 'object') save.times = {};
   if (!save.dblock || typeof save.dblock !== 'object') save.dblock = { date: '', stars: 0, ms: 0 };
   if (!save.mruns || typeof save.mruns !== 'object') save.mruns = {};
-  if (save.gen !== 9) {                                  // every page and block was redrawn with longer arrows: anything half done starts again, and old best times do not compare
+  if (!(save.gen >= 9)) {                                // every page and block was redrawn with longer arrows: anything half done starts again, and old best times do not compare
     if (save.gen !== undefined || (save.best | 0) > 1 || (save.blockBest | 0) > 1) save.redrawn = 1;       // someone who has been playing is told once
     save.gen = 9; save.run = null; save.dailyRun = null; save.mruns = {}; save.times = {};
+  }
+  if (save.gen < 10) {                                   // the pages were remade in paper, the shape of the screen: a half-done page starts again (blocks are as they were)
+    if (save.run || save.dailyRun) save.redo = 1;
+    save.gen = 10; save.run = null; save.dailyRun = null;
+    for (const k of Object.keys(save.times)) if (k[0] !== 'B') delete save.times[k];
   }
   if (!save.vol) {                                       // the blocks were renumbered into volumes: every tenth is now a monument nobody has yet cleared
     save.vol = 1;

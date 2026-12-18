@@ -104,6 +104,31 @@ function headInto3(p, x, y, ux, uy, k, b) {             // k: overall size; b: h
   p.closePath();
 }
 /* An arrow's pen weight goes with its length: short ones are fine strokes, the long ones that snake round the block are bold. */
+/* On paper, a block's arrows are strips of coloured card like the pages', a little narrower since a block's cells are smaller; long ones are broader. */
+const SW3 = wk => clamp(0.34 * wk, 0.3, 0.46);
+function headStrip3(p, x, y, ux, uy, sw) {
+  const f = clamp(sw / 0.5, 0.72, 1), px = -uy, py = ux;
+  p.moveTo(x + ux * 0.47 * f, y + uy * 0.47 * f);
+  p.lineTo(x - ux * 0.12 * f + px * 0.38 * f, y - uy * 0.12 * f + py * 0.38 * f);
+  p.lineTo(x - ux * 0.12 * f - px * 0.38 * f, y - uy * 0.12 * f - py * 0.38 * f);
+  p.closePath();
+}
+function colourArrows3(list, seed) {                     // neighbours on the block (round its folds too) never share a colour where it can be helped
+  const B = S3.box, P = theme.stripC.length, nb = list.map(() => new Set());
+  list.forEach((A, i) => {
+    A.ci = -1;
+    for (const c of A.cells) for (let d = 0; d < 6; d++) { const o = B.nb[c * 6 + d]; if (o >= 0) { const j = S3.occ[o]; if (j >= 0 && j !== i) nb[i].add(j); } }
+  });
+  const used = new Array(P).fill(0), order = list.map((A, i) => i).sort((a, b) => nb[b].size - nb[a].size || a - b);
+  for (const i of order) {
+    const bad = new Set();
+    for (const j of nb[i]) if (list[j].ci >= 0) bad.add(list[j].ci);
+    let best = -1;
+    for (let q = 0; q < P; q++) { const k = (q + seed) % P; if (!bad.has(k) && (best < 0 || used[k] < used[best])) best = k; }
+    if (best < 0) best = (i + seed) % P;
+    list[i].ci = best; used[best]++;
+  }
+}
 const weight3 = k => (k <= 1 ? 0.8 : k <= 3 ? 0.94 : k <= 5 ? 1.08 : k <= 8 ? 1.22 : 1.36);
 const headK3 = wk => clamp(0.84 + (wk - 0.8) * 0.45, 0.84, 1.03), headB3 = wk => clamp(wk, 0.92, 1.34);
 /* The line an arrow follows, as points in space: through the centres of its cells, with a fold point wherever it goes
@@ -166,10 +191,11 @@ function cut3(Wy, a0, a1, wk) {
   else if (into < 0.3 && hi > 0 && F[hi - 1] === F[hi]) { const [px, py] = dirOf(hi - 1), t = 0.5 + into / 0.6; ux = px + (ux - px) * t; uy = py + (uy - py) * t; }
   else if (togo < 0.3 && hi + 1 < F.length && F[hi + 1] === F[hi]) { const [qx, qy] = dirOf(hi + 1), t = (0.3 - togo) / 0.6; ux += (qx - ux) * t; uy += (qy - uy) * t; }
   const um = Math.hypot(ux, uy) || 1, head = new Path2D(), dot = new Path2D();
-  headInto3(head, hx, hy, ux / um, uy / um, hk * headK3(wk), headB3(wk));
-  dot.arc(tail.x, tail.y, 0.105 * hk * wk, 0, TAU);
+  const strip = !!PEN.finish, sw = SW3(wk);
+  if (strip) headStrip3(head, hx, hy, ux / um, uy / um, sw); else headInto3(head, hx, hy, ux / um, uy / um, hk * headK3(wk), headB3(wk));
+  dot.arc(tail.x, tail.y, strip ? sw / 2 : 0.105 * hk * wk, 0, TAU);
   let back = null;
-  if (Wy.two && !tail.fly) { const [bx, by] = dirOf(ti); back = new Path2D(); headInto3(back, tail.x, tail.y, -bx, -by, hk * headK3(wk), headB3(wk)); }      // a second head, at the other end
+  if (Wy.two && !tail.fly) { const [bx, by] = dirOf(ti); back = new Path2D(); if (strip) headStrip3(back, tail.x, tail.y, -bx, -by, sw); else headInto3(back, tail.x, tail.y, -bx, -by, hk * headK3(wk), headB3(wk)); }      // a second head, at the other end
   return { runs, head: { f: F[hi], fly: Wy.fly >= 0 && hi >= Wy.fly, path: head, x: hx, y: hy }, dot: { f: tail.f, fly: tail.fly, path: dot, x: tail.x, y: tail.y, back }, flyB: Wy.flyB };
 }
 
@@ -289,6 +315,7 @@ function stage3(k, now, from) {
   for (const A of S3.arrows) A.rest = way3(A, null, false);
   S3.gold = G.target !== undefined && G.target >= 0 ? { target: G.target, par: G.par, plan: G.plan, taps: 0 } : null;      // a gold block: free that one arrow
   if (S3.gold) S3.arrows[G.target].gold = true;
+  colourArrows3(S3.arrows, num | 0);
 }
 /* A shell is cleared: it comes apart, and what was inside is there. */
 function shellOut3() {
@@ -610,7 +637,7 @@ function viewTo3(n) {                                    // bring one side to th
 /* ---------- how each arrow looks this frame ---------- */
 function look3(A, idx, now) {
   if (A.state === 'gone') { A.live = false; return null; }
-  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
+  let off = 0, grow = 1, lw = S3.lw * A.wk, col = A.gold ? goldC() : PEN.finish ? theme.stripC[(A.ci | 0) % theme.stripC.length] : theme.inkC, glow = 0, alpha = 1, stopped = 0, live = false, air = 0;
   if (A.state === 'idle') {
     const e = now - A.born;
     if (e < 0) { A.live = true; return null; }
@@ -645,7 +672,8 @@ function look3(A, idx, now) {
   else geo = cut3(A.way || A.rest, off, off + A.k * grow, A.wk);
   if (!geo || alpha <= 0) return null;
   const fx = A.fx || (A.fx = {});
-  fx.A = A; fx.geo = geo; fx.col = stopped > 0 || A.gold ? rgb(col) : theme.ink; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
+  if (PEN.finish) lw = SW3(A.wk) * (0.88 + 0.12 * (lw / (S3.lw * A.wk)));       // a strip only thickens a touch when pressed or knocked
+  fx.A = A; fx.geo = geo; fx.col = stopped > 0 || A.gold || PEN.finish ? rgb(col) : theme.ink; fx.colA = col; fx.gold = !!A.gold; fx.lw = lw; fx.glow = glow; fx.alpha = alpha; fx.air = air;
   fx.fly = geo.head.fly;
   return fx;
 }
@@ -678,7 +706,7 @@ function inkSheet3(c, f, list, now, clip, part) {
     c.strokeStyle = rgb(theme.dotC); c.globalAlpha = 0.55; c.lineWidth = Math.max(0.022, 0.9 / (T.s * T.zoom)); c.beginPath();
     for (let v = v0; v < v1; v++) for (let u = u0; u < u1; u++) if (sh.cells[v * sh.w + u] >= 0) c.rect(u, v, 1, 1);
     c.stroke(); c.globalAlpha = 1;
-  } else {
+  } else if (!PEN.finish) {
     c.fillStyle = rgb(theme.dotC); c.beginPath();
     for (let v = v0; v < v1; v++) for (let u = u0; u < u1; u++) if (sh.cells[v * sh.w + u] >= 0) { c.moveTo(u + 0.5 + r0, v + 0.5); c.arc(u + 0.5, v + 0.5, r0, 0, TAU); }
     c.fill();
@@ -697,11 +725,23 @@ function inkSheet3(c, f, list, now, clip, part) {
     c.globalAlpha = 1;
   }
   if (clip) { c.save(); c.beginPath(); c.rect(0, 0, sh.w, sh.h); c.clip(); }
-  for (const g of list) for (const r of g.geo.runs) {
-    if (r.fly || r.f !== f) continue;
-    if (g.glow > 0) { c.globalAlpha = (0.55 + 0.35 * g.glow) * g.alpha; c.strokeStyle = HI_CSS; c.lineWidth = Math.max(0.42, T.lw * 3.6); c.stroke(r.path); }
-    if (g.gold) { c.globalAlpha = (theme.dark ? 0.3 : 0.24) * g.alpha; c.strokeStyle = rgb(goldC()); c.lineWidth = Math.max(g.lw * 3.4, 0.5); c.stroke(r.path); }
-    c.globalAlpha = g.alpha; c.strokeStyle = g.col; c.lineWidth = g.lw; c.stroke(r.path);
+  const strip = !!PEN.finish, fold = 'rgba(255,255,255,' + (theme.dark ? 0.2 : 0.3) + ')';
+  for (const g of list) {
+    const head = !g.geo.head.fly && g.geo.head.f === f ? g.geo.head.path : null, d = g.geo.dot, tail = !d.fly && d.f === f ? d : null;
+    if (strip) {                                          // each strip lies on the sheet with a little shadow under it, as on the pages
+      c.save(); c.translate(0.025, 0.04); c.globalAlpha = g.alpha; c.strokeStyle = c.fillStyle = theme.shadow; c.lineWidth = g.lw;
+      for (const r of g.geo.runs) if (!r.fly && r.f === f) c.stroke(r.path);
+      if (head) c.fill(head);
+      if (tail) { c.fill(tail.path); if (tail.back) c.fill(tail.back); }
+      c.restore();
+    }
+    for (const r of g.geo.runs) {
+      if (r.fly || r.f !== f) continue;
+      if (g.glow > 0) { c.globalAlpha = (0.55 + 0.35 * g.glow) * g.alpha; c.strokeStyle = HI_CSS; c.lineWidth = strip ? g.lw + 0.3 : Math.max(0.42, T.lw * 3.6); c.stroke(r.path); }
+      if (g.gold && !strip) { c.globalAlpha = (theme.dark ? 0.3 : 0.24) * g.alpha; c.strokeStyle = rgb(goldC()); c.lineWidth = Math.max(g.lw * 3.4, 0.5); c.stroke(r.path); }
+      c.globalAlpha = g.alpha; c.strokeStyle = g.col; c.lineWidth = g.lw; c.stroke(r.path);
+      if (strip) { c.strokeStyle = fold; c.lineWidth = 0.035; c.stroke(r.path); }
+    }
   }
   if (clip) c.restore();
   for (const g of list) {
@@ -712,12 +752,12 @@ function inkSheet3(c, f, list, now, clip, part) {
     if (d.back) { c.lineWidth = 0.035 * T.hk; c.fill(d.back); c.stroke(d.back); }                 // two heads
     else if (A.keyFor >= 0) { const kr = 0.25 * Math.max(T.hk, 0.8); c.fillStyle = rgb(theme.boardC); drawSym(c, d.x, d.y, A.sym, kr * 1.3); c.fillStyle = rgb(RED); drawSym(c, d.x, d.y, A.sym, kr); }      // a key: its seal's mark, in the seal's red, with a little paper round it
     else if (A.timer > 0 || A.late) pips3(c, d.x, d.y, A, now);
-    else if (A.gold) { const st = new Path2D(); starInto(st, d.x, d.y, 0.27 * Math.max(T.hk, 0.8)); c.fill(st); }
+    else if (A.gold) { const st = new Path2D(); starInto(st, d.x, d.y, strip ? g.lw * 0.42 : 0.27 * Math.max(T.hk, 0.8)); if (strip) { c.fill(d.path); c.fillStyle = 'rgba(255,255,255,0.94)'; } c.fill(st); }
     else c.fill(d.path);
   }
   if (T.pv) for (const r of T.pv.runs) {                  // the pressed arrow's way out, as a row of dots
     if (r.fly || r.f !== f) continue;
-    if (!clip) { c.globalCompositeOperation = 'destination-out'; c.lineWidth = T.lw * 2.6; c.stroke(r.path); c.globalCompositeOperation = 'source-over'; }
+    if (!clip) { c.globalCompositeOperation = 'destination-out'; c.lineWidth = strip ? 0.52 : T.lw * 2.6; c.stroke(r.path); c.globalCompositeOperation = 'source-over'; }
     c.setLineDash([0.001, 0.27]); c.strokeStyle = theme.ink; c.globalAlpha = 0.9; c.lineWidth = Math.max(0.085, T.lw * 0.95); c.stroke(r.path); c.setLineDash([]);
   }
   c.globalAlpha = 1;
