@@ -1856,7 +1856,7 @@
   }
 
   // ---------- the installed app: offline copy, updates, the back button, backups ----------
-  const APP_VERSION = 'dcadc3710e';
+  const APP_VERSION = '1ad7ae3100';
   const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
   const hosted = /github\.io$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   function toast(t, ms) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.hidden = true; }, ms || 2600); }
@@ -1937,7 +1937,7 @@
     const inst = standalone() ? '<p class="mw" style="margin:4px 0 0">Karvon is installed on this device.</p>'
       : installEvt ? '<button class="btn main wide" data-m="install">Install Karvon on this device</button>'
       : hosted ? '<p class="mw" style="margin:4px 0 0">In Chrome or Samsung Internet, open the browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</p>'
-      : '<p class="mw" style="margin:4px 0 0">To install Karvon on your phone, open <b>quinlax.github.io/one-way-out/karvon</b> in Chrome and choose <b>Install app</b>. Bring your progress with a save code from below.</p>';
+      : '<p class="mw" style="margin:4px 0 0">To install Karvon on your phone, open <b>quinlax.github.io/karvon</b> in Chrome and choose <b>Install app</b>. Bring your progress with a save code from below.</p>';
     const art = ui.artSaved ? `<p class="mw" style="margin:4px 0 0">Paintings kept for offline play: ${ui.artSaved.art} of ${ui.artSaved.of}.</p>` : '';
     let h = `<div class="in"><p class="lede" style="margin:0">Karvon · version ${esc(APP_VERSION)}</p><h1 style="font-size:30px">Settings</h1>`;
     h += `<div class="set"><span><b>Sound effects</b></span><button class="btn sm${snd.on ? '' : ' gh'}" data-m="snd">${snd.on ? 'On' : 'Off'}</button></div>`;

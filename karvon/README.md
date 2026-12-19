@@ -2,7 +2,7 @@
 
 Two thousand years of the Silk Road: a trading game of caravans and ships, from the Han road in 130 BC to the Transcaspian Railway in 1888.
 
-Play it: https://quinlax.github.io/one-way-out/karvon/
+Play it: https://quinlax.github.io/karvon/
 
 On a phone, open that address in Chrome or Samsung Internet and choose **Install app** (or **Add to Home screen**). After the first visit it opens with no network, and it keeps every painting on the phone.
 
