@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Karvon: Two Thousand Years of the Silk Road",
+  "short_name": "Karvon",
+  "description": "Trade along the Silk Road and the monsoon seas, from the Han road in 130 BC to the railway of 1888. Works with no network.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a3337",
+  "theme_color": "#0a3337",
+  "categories": ["games", "strategy", "simulation"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -19,3 +19,6 @@ On a phone, open that address in Chrome or Samsung Internet and choose **Install
 - `src/`: the game's source. `node src/build.js --pwa` writes a fresh app into `src/pwa/`; copy its files to the top level to publish.
 
 The typefaces inside the page are Fraunces and DM Sans, both under the SIL Open Font License.
+
+
+Karvon, the Silk Road trading game, is hosted in the `karvon/` folder: https://quinlax.github.io/one-way-out/karvon/
