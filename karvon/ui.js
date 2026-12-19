@@ -1255,6 +1255,7 @@
     const up = Object.keys(S.up).filter(k => S.up[k]);
     if (up.length || S.paiza || S.cartaz) h += `<div class="sec"><p class="lab">Your house has</p><p class="mw">${[...up.map(k => esc(K.UPGRADES[k].name)), S.paiza ? (E().paizaName || 'a paiza') : null, S.cartaz === true ? 'a cartaz' : S.cartaz === 'forged' ? 'a forged cartaz' : null].filter(Boolean).join(' · ')}</p></div>`;
     h += `<div class="sec"><p class="lab">Chronicle</p><ul class="log">${S.log.slice(0, 30).map(l => `<li class="${l.kind === 'rival' ? 'news' : l.kind}">${esc(l.text)}<small>${K.dateOf(S, l.day).short}</small></li>`).join('')}</ul></div>`;
+    h += `<div class="sec"><button class="btn wide" data-a="settings">⚙ Settings, sound and backup</button></div>`;
     h += `<div class="sec">${ui.confirm === 'leave' ? (S.free ? '<p class="mw">Finish trading on? Your stars stay; this journey closes.</p>' : '<p class="mw">Leave this era? This journey will be lost.</p>') + '<div class="row"><button class="btn" data-a="leaveyes">Leave</button><button class="btn gh" data-a="no">Stay</button></div>' : (S.free ? '<button class="btn sm" data-a="leave">Finish trading and go to the eras</button>' : '<button class="btn gh sm" data-a="leave">Back to the eras</button>')}</div>`;
     return h;
   }
@@ -1417,6 +1418,7 @@
       case 'shares': { const n = +v; if (n > 0) { if (K.buyShares(S, car, n)) play('coins', 2); } else if (K.sellShares(S, car, -n)) play('coins', 3); break; }
       case 'ask': { const r = K.buyRumour(S, car); ui.lastRumour = r && r.text ? r.text : 'Nobody has news worth hearing today.'; break; }
       case 'leave': ui.confirm = 'leave'; break;
+      case 'settings': closeSheet(); showSettings(); return;
       case 'leaveyes': clearRun(); closeSheet(); showHome(); return;
       default: return;
     }
@@ -1760,6 +1762,7 @@
     closeModal(); closeSheet(); ui.mode = 'home'; ambience(false); music(false);
     let h = `<div class="hh painted" style="--art:url('${ART}title.webp')"><div><h1>Karvon</h1><p>Two thousand years of the Silk Road</p></div></div>`;
     if (S && !S.over) h += `<div class="cont"><button class="btn main wide" data-cont="1">Continue: ${esc(E().name)}${S.daily ? ' (daily)' : ''}${S.free ? ' (trading on)' : ''} · ${esc(K.dateOf(S).text)}</button></div>`;
+    h += `<div class="cont" style="padding-top:0"><button class="btn gh wide" data-set="1">⚙ ${installEvt && !standalone() ? 'Install the app · settings · backup' : 'Settings, sound and backup'}</button></div>`;
     const dl = dailyToday(), de = K.ERA[dl.era], best = prog.daily[dl.key];
     h += `<div class="eras" style="padding-bottom:0"><button class="daily" data-daily="1"><span><b>Daily journey</b><small>${esc(de.name)} with ${esc(K.CHALLENGES[dl.mod].name.toLowerCase())}. Same map for the whole day.${best != null ? ` Your best today: ${fmt(best)}.` : ''}</small></span><span class="go">Play</span></button></div>`;
     h += '<div class="eras">';
@@ -1770,7 +1773,7 @@
       const badges = Object.keys(bd).filter(m => bd[m] >= 1).map(m => `<i>${esc(K.CHALLENGES[m].name)}</i>`).join('');
       h += `<button class="era${isNext ? ' next' : ''}${e.sea || e.kind === 'mixed' ? ' sea' : ''}" data-era="${e.id}" ${op ? '' : 'disabled'}><span class="yr">${esc(e.short)}${e.sea ? '<i>Sea</i>' : e.kind === 'mixed' ? '<i>Land &amp; sea</i>' : ''}</span><span><b>${esc(e.name)}</b>${(prog.goals || {})[e.id] ? '<em class="gl">Goal ✓</em>' : ''}<small>${esc(e.rule || e.twist)}</small>${badges ? `<span class="badges">${badges}</span>` : ''}</span><span class="st">${op ? (isNext ? '<span class="go">Play</span>' : `${starRow(st)}${prog.best[e.id] != null ? `<small><br>best ${fmt(prog.best[e.id])}</small>` : ''}`) : '🔒'}</span></button>`;
     });
-    h += `</div><div class="cont" style="padding-bottom:34px"><button class="btn gh wide" data-fam="1">The house of ${esc(fam().name)} · ${heirList().length} of ${Object.keys(K.HEIRLOOMS).length} heirlooms</button><button class="btn gh wide" data-rec="1" style="margin-top:8px">Records and achievements · ${Object.keys(prog.ach).length} of ${ACH.length}</button><button class="btn gh wide" data-set="1" style="margin-top:8px">${installEvt && !standalone() ? 'Install the app · settings · backup' : 'Settings and backup'}</button><p style="opacity:.75;font-size:14px">Earn at least one star in an era to open the next.</p></div>`;
+    h += `</div><div class="cont" style="padding-bottom:34px"><button class="btn gh wide" data-fam="1">The house of ${esc(fam().name)} · ${heirList().length} of ${Object.keys(K.HEIRLOOMS).length} heirlooms</button><button class="btn gh wide" data-rec="1" style="margin-top:8px">Records and achievements · ${Object.keys(prog.ach).length} of ${ACH.length}</button><p style="opacity:.75;font-size:14px">Earn at least one star in an era to open the next.</p></div>`;
     home.innerHTML = h; home.hidden = false;
   }
   home.addEventListener('click', e => {
@@ -1853,7 +1856,7 @@
   }
 
   // ---------- the installed app: offline copy, updates, the back button, backups ----------
-  const APP_VERSION = 'ad23ba16a1';
+  const APP_VERSION = 'dcadc3710e';
   const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
   const hosted = /github\.io$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   function toast(t, ms) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.hidden = true; }, ms || 2600); }
